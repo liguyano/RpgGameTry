@@ -139,6 +139,29 @@ void drawHouse(SDL_Renderer* r,int x,int y,int w,int h,bool tavern){
         fillText(r,"INN",x+w/2-12,y+27,2,242,212,132);
     }
 }
+void drawSandbox(SDL_Renderer* r,World& w){
+    const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
+    const int minX=int(std::floor(camX/SANDBOX_TILE))-1;
+    const int minY=int(std::floor(camY/SANDBOX_TILE))-1;
+    const int maxX=minX+WIDTH/SANDBOX_TILE+3;
+    const int maxY=minY+HEIGHT/SANDBOX_TILE+3;
+    for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
+        const uint8_t type=sandboxTileAt(w,tx,ty);
+        const int px=int(std::floor(tx*SANDBOX_TILE-camX));
+        const int py=int(std::floor(ty*SANDBOX_TILE-camY));
+        const uint32_t n=sandboxNoise(tx,ty,w.sandboxSeed);
+        int rr=0,gg=0,bb=0;
+        if(type==0){rr=66+int(n%13);gg=126+int(n%22);bb=66+int(n%12);}
+        else if(type==1){rr=126+int(n%17);gg=83+int(n%13);bb=55+int(n%10);}
+        else if(type==2){rr=105+int(n%19);gg=108+int(n%17);bb=112+int(n%17);}
+        else {rr=205+int(n%17);gg=181+int(n%17);bb=119+int(n%13);}
+        rect(r,px,py,SANDBOX_TILE,SANDBOX_TILE,Uint8(rr),Uint8(gg),Uint8(bb));
+        // Subtle pixel texture; keep the block boundaries perfectly square.
+        if(n%3U==0U)rect(r,px+7+int(n%15),py+8+int((n>>5)%13),3,3,
+                         Uint8(std::min(255,rr+18)),Uint8(std::min(255,gg+18)),Uint8(std::min(255,bb+18)));
+        color(r,0,0,0,28);SDL_FRect edge{float(px),float(py),float(SANDBOX_TILE),float(SANDBOX_TILE)};SDL_RenderRect(r,&edge);
+    }
+}
 void drawMap(SDL_Renderer* r,float time){
     rect(r,0,0,WIDTH,HEIGHT,55,102,67);
     for(int y=0;y<ROWS;y++)for(int x=0;x<COLS;x++){
