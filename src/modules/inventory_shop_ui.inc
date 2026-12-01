@@ -272,6 +272,25 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
             SDL_RenderRect(renderer,&chosen);
         }
     }
+    if(w.inventoryMouseHeld){
+        int draggedId=0;
+        if(w.inventoryDragSource>=0 && w.inventoryDragSource<16)
+            draggedId=w.bag[size_t(w.inventoryDragSource)];
+        else if(w.inventoryDragQuickSource>=0 &&
+                w.inventoryDragQuickSource<int(w.quickSlots.size()))
+            draggedId=w.quickSlots[size_t(w.inventoryDragQuickSource)];
+        if(draggedId>0){
+            SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
+            SDL_SetTextureAlphaMod(art.itemsAtlas,190);
+            itemIcon(renderer,art,draggedId,w.inventoryMouseX-22.f,
+                     w.inventoryMouseY-22.f,44.f);
+            SDL_SetTextureAlphaMod(art.itemsAtlas,255);
+            SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
+            color(renderer,255,220,120);
+            SDL_FRect cursorOutline{w.inventoryMouseX-24.f,w.inventoryMouseY-24.f,48.f,48.f};
+            SDL_RenderRect(renderer,&cursorOutline);
+        }
+    }
     paper_doll::draw(renderer,art.heroParts,art.heroArmor,
                      Vec2{756.f,303.f},Vec2{0.f,1.f},false,0.f,
                      w.equipped[3]!=0);
