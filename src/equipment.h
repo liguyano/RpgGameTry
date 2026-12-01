@@ -72,7 +72,8 @@ inline bool equip(std::array<int,24>& bag,std::array<int,6>& worn,int bagIndex){
 }
 inline bool addToBag(std::array<int,24>& bag,int id){
     if(id<=0||id>=static_cast<int>(ITEMS.size()))return false;
-    for(int& current:bag)if(current==0){current=id;return true;}
+    for(size_t i=0;i<16 && i<bag.size();i++)
+        if(bag[i]==0){bag[i]=id;return true;}
     return false;
 }
 } // namespace equipment
