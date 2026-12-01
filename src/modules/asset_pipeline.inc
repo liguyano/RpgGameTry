@@ -813,6 +813,8 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.itemsAtlas=loadArt(renderer,"items.png");
     result.goblinAtlas=loadCombatAtlas(renderer,"goblin.png");
     result.swordAtlas=loadCombatAtlas(renderer,"sword_attack.png");
+    result.bowAtlas=loadArt(renderer,"bow_arraw.png");
+    if(!result.bowAtlas)std::cerr<<"bow_arraw.png missing; bow animation disabled\\n";
     result.tunicAtlas=loadTunicAtlas(renderer);
     result.shopBackground=loadArt(renderer,"shopback.png");
     loadShopFurniture(renderer,result);
@@ -856,6 +858,7 @@ void destroyArtAssets(ArtAssets& art){
     if(art.itemsAtlas)SDL_DestroyTexture(art.itemsAtlas);
     if(art.goblinAtlas)SDL_DestroyTexture(art.goblinAtlas);
     if(art.swordAtlas)SDL_DestroyTexture(art.swordAtlas);
+    if(art.bowAtlas)SDL_DestroyTexture(art.bowAtlas);
     if(art.tunicAtlas)SDL_DestroyTexture(art.tunicAtlas);
     if(art.heroParts)SDL_DestroyTexture(art.heroParts);
     if(art.heroArmor)SDL_DestroyTexture(art.heroArmor);
