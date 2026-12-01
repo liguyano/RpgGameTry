@@ -29,7 +29,11 @@ void attack(World& w){
     w.hero.slashTimer=combat::SWING_DURATION;
     for(auto& e:w.enemies){
         if(e.hp<=0 || !combat::swordHits(w.hero.pos,w.hero.facing,e.pos))continue;
-        const int dealt=equipment::hitDamage(equipment::attack(w.equipped),
+        auto activeLoadout=w.equipped;
+        const int activeItem=w.quickSlots[size_t(w.quickSelected)];
+        activeLoadout[0]=(activeItem>0 && equipment::item(activeItem).slot==0)
+            ?activeItem:0;
+        const int dealt=equipment::hitDamage(equipment::attack(activeLoadout),
                                             equipment::ENEMY_DEFENSE);
         e.hp=game::damage(e.hp,dealt);
         e.damageNumber=dealt;
