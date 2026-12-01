@@ -94,7 +94,7 @@ int main(int argc,char** argv){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
                 world.inventoryMouseX=float(ev.motion.x);
                 world.inventoryMouseY=float(ev.motion.y);
-                if(world.hero.bowCharging && world.mouseAimActive)
+                if(world.hero.bowCharging && world.hero.mouseAimActive)
                     faceHeroToScreen(world,float(ev.motion.x),float(ev.motion.y));
                 if(world.shopMenu){
                     const int hovered=shopItemAt(ev.motion.x,ev.motion.y);
@@ -224,8 +224,8 @@ int main(int argc,char** argv){
         if(!world.inventoryOpen && !world.shopMenu){
             // Keep the aim locked to the cursor's screen position while charging,
             // even if the player moves underneath the cursor.
-            if(world.hero.bowCharging && world.mouseAimActive && world.mouseCursorKnown)
-                faceHeroToScreen(world,world.mouseCursor.x,world.mouseCursor.y);
+            if(world.hero.bowCharging && world.hero.mouseAimActive && world.hero.mouseCursorKnown)
+                faceHeroToScreen(world,world.hero.mouseCursor.x,world.hero.mouseCursor.y);
             update(world,SDL_GetKeyboardState(nullptr),dt);
         }
         if(world.story!=noticeStory || world.scene!=noticeScene){
