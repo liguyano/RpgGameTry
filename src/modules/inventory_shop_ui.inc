@@ -224,7 +224,7 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
         }
     }
     // Bottom row of the same grid is the only quickbar.
-    fillText(renderer,"QUICK BAR",87,344,1,240,207,147);
+    fillText(renderer,"QUICK BAR",87,407,1,240,207,147);
     for(int i=0;i<8;i++){
         const float x=80.f+float(i)*58.f,y=346.f;
         uiBox(renderer,x,y,52.f,52.f);
