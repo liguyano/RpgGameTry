@@ -38,32 +38,34 @@ void assignInventoryToQuickSlot(World& world,int slot,int sourceIndex){
     const int id=world.bag[size_t(sourceIndex)];
     if(id>0){
         world.quickSlots[size_t(slot)]=id;
+        world.bag[size_t(sourceIndex)]=0;
         world.quickSelected=slot;
+        world.inventorySelection=sourceIndex;
     }
 }
 void clickInventory(World& world,float x,float y){
-    constexpr float bagX=80.f,bagY=230.f,bagStep=58.f;
-    if(x>=bagX&&x<bagX+8*bagStep&&y>=bagY&&y<bagY+3*bagStep){
-        const int col=int((x-bagX)/bagStep),row=int((y-bagY)/bagStep);
+    constexpr float gridX=80.f,gridY=230.f,step=58.f;
+    // First two rows are the backpack (16 cells).
+    if(x>=gridX&&x<gridX+8*step&&y>=gridY&&y<gridY+2*step){
+        const int col=int((x-gridX)/step),row=int((y-gridY)/step);
         world.inventorySelection=row*8+col;
         world.inventoryDragSource=world.inventorySelection;
         return;
     }
-    // Quickbar directly below the backpack.
-    constexpr float quickX=80.f,quickY=425.f,quickStep=58.f;
-    if(x>=quickX&&x<quickX+8*quickStep&&y>=quickY&&y<quickY+58.f){
-        const int slot=std::clamp(int((x-quickX)/quickStep),0,7);
-        const int source=(world.inventoryDragSource>=0)
-            ?world.inventoryDragSource:world.inventorySelection;
-        if(source>=0 && source<int(world.bag.size()) &&
-           world.bag[size_t(source)]>0)
-            assignInventoryToQuickSlot(world,slot,source);
-        else
-            world.quickSlots[size_t(slot)]=0;
-        world.inventoryDragSource=-1;
+    // The third row is the quickbar itself (no duplicate quickbar below).
+    if(x>=gridX&&x<gridX+8*step&&y>=gridY+2*step&&y<gridY+3*step){
+        const int slot=std::clamp(int((x-gridX)/step),0,7);
+        if(world.inventoryDragSource>=0 &&
+           world.inventoryDragSource<16 &&
+           world.bag[size_t(world.inventoryDragSource)]>0){
+            assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
+        }else{
+            world.quickSelected=slot;
+            world.inventoryDragSource=-1;
+        }
         return;
     }
-    // Retain armor/accessory slots, but no weapon equipment slot.
+    // Armor and accessories remain equippable; weapon slot is removed.
     constexpr std::array<SDL_FPoint,5> gearPos{{
         {615.f,235.f},{704.f,174.f},{814.f,235.f},
         {814.f,315.f},{704.f,395.f}
@@ -74,8 +76,8 @@ void clickInventory(World& world,float x,float y){
         if(x>=gx&&x<gx+58.f&&y>=gy&&y<gy+58.f){
             const int slot=gearIndex[i];
             if(world.equipped[size_t(slot)]){
-                for(auto& item:world.bag)if(!item){
-                    item=world.equipped[size_t(slot)];
+                for(int j=0;j<16;j++)if(world.bag[size_t(j)]==0){
+                    world.bag[size_t(j)]=world.equipped[size_t(slot)];
                     world.equipped[size_t(slot)]=0;
                     break;
                 }
@@ -86,9 +88,10 @@ void clickInventory(World& world,float x,float y){
 }
 void finishInventoryDrag(World& world,float x,float y){
     if(world.inventoryDragSource<0)return;
-    constexpr float quickX=80.f,quickY=425.f,quickStep=58.f;
-    if(x>=quickX&&x<quickX+8*quickStep&&y>=quickY&&y<quickY+58.f){
-        const int slot=std::clamp(int((x-quickX)/quickStep),0,7);
+    constexpr float gridX=80.f,gridY=230.f,step=58.f;
+    if(world.inventoryDragSource<16 &&
+       x>=gridX&&x<gridX+8*step&&y>=gridY+2*step&&y<gridY+3*step){
+        const int slot=std::clamp(int((x-gridX)/step),0,7);
         assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
     }
     world.inventoryDragSource=-1;
@@ -207,9 +210,9 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
     atlasImage(renderer,art.uiAtlas,95,0,370,142,114,120,390,91,1408,1024);
     atlasImage(renderer,art.uiAtlas,610,0,250,145,633,122,242,92,1408,1024);
     fillText(renderer,"BACKPACK",87,183,3,247,222,151);
-    fillText(renderer,"QUICK BAR",87,407,2,247,222,151);
     fillText(renderer,"CHARACTER",675,151,2,247,222,151);
-    for(int i=0;i<24;i++){
+    // Two backpack rows.
+    for(int i=0;i<16;i++){
         const int col=i%8,row=i/8;
         const float x=80.f+float(col)*58.f,y=230.f+float(row)*58.f;
         uiBox(renderer,x,y,52.f,52.f);
@@ -220,8 +223,10 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
             SDL_RenderRect(renderer,&chosen);
         }
     }
+    // Bottom row of the same grid is the only quickbar.
+    fillText(renderer,"QUICK BAR",87,344,1,240,207,147);
     for(int i=0;i<8;i++){
-        const float x=80.f+float(i)*58.f,y=425.f;
+        const float x=80.f+float(i)*58.f,y=346.f;
         uiBox(renderer,x,y,52.f,52.f);
         itemIcon(renderer,art,w.quickSlots[size_t(i)],x+5.f,y+4.f,42.f);
         fillText(renderer,std::to_string(i+1),int(x+39.f),int(y+39.f),1,240,207,147);
@@ -248,6 +253,6 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
     }
     const int selected=w.bag[size_t(w.inventorySelection)];
     fillText(renderer,itemView(selected).name,94,488,2,243,216,151);
-    fillText(renderer,"CLICK OR DRAG ITEM TO QUICK BAR",280,488,1,221,206,180);
+    fillText(renderer,"SELECT ITEM, THEN PLACE IN BOTTOM ROW",94,488,1,221,206,180);
 }
 
