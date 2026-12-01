@@ -40,18 +40,24 @@ void clickInventory(World& world,float x,float y){
         useInventoryItem(world,world.inventorySelection);
         return;
     }
-    // Click equipment slots to unequip into the first empty backpack cell.
-    constexpr float gearX=639.f,gearY=230.f,gearStep=79.f;
-    if(x>=gearX&&x<gearX+3*gearStep&&y>=gearY&&y<gearY+2*gearStep){
-        const int slot=int((y-gearY)/gearStep)*3+int((x-gearX)/gearStep);
-        if(world.equipped[size_t(slot)]){
-            for(auto& item:world.bag)if(!item){
-                item=world.equipped[size_t(slot)];
-                world.equipped[size_t(slot)]=0;
-                break;
+    // Equipment slots are arranged around the character preview:
+    // weapon, shield, helmet, armor, boots, accessory.
+    constexpr std::array<SDL_FPoint,6> gearPos{{
+        {615.f,235.f},{615.f,315.f},{704.f,174.f},
+        {814.f,235.f},{814.f,315.f},{704.f,395.f}
+    }};
+    for(int slot=0;slot<6;slot++){
+        const float gx=gearPos[size_t(slot)].x,gy=gearPos[size_t(slot)].y;
+        if(x>=gx&&x<gx+58.f&&y>=gy&&y<gy+58.f){
+            if(world.equipped[size_t(slot)]){
+                for(auto& item:world.bag)if(!item){
+                    item=world.equipped[size_t(slot)];
+                    world.equipped[size_t(slot)]=0;
+                    break;
+                }
             }
+            return;
         }
-        return;
     }
     // Click on quickbar assigns the currently selected backpack item.
     if(y>=538.f && y<598.f && x>=280.f && x<680.f){
@@ -171,12 +177,11 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
     uiBox(renderer,54.f,112.f,513.f,407.f);
     uiBox(renderer,599.f,112.f,305.f,407.f);
-    // Decorative upper carved title bars cropped from ui.png. The rest of
-    // the panels remain readable even if the atlas is missing.
+    // Decorative upper carved title bars cropped from ui.png.
     atlasImage(renderer,art.uiAtlas,95,0,370,142,114,120,390,91,1408,1024);
     atlasImage(renderer,art.uiAtlas,610,0,250,145,633,122,242,92,1408,1024);
     fillText(renderer,"BACKPACK",87,183,3,247,222,151);
-    fillText(renderer,"EQUIPMENT",627,183,3,247,222,151);
+    fillText(renderer,"CHARACTER",675,151,2,247,222,151);
     for(int i=0;i<24;i++){
         const int col=i%8,row=i/8;
         const float x=80.f+float(col)*58.f,y=230.f+float(row)*58.f;
@@ -188,31 +193,39 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
             SDL_RenderRect(renderer,&chosen);
         }
     }
+    // Character preview with six equipment slots placed around the body.
+    paper_doll::draw(renderer,art.heroParts,art.heroArmor,
+                     Vec2{756.f,303.f},Vec2{0.f,1.f},false,0.f,
+                     w.equipped[3]!=0);
     constexpr std::array<const char*,6> labels{{
         "WEAPON","SHIELD","HELM","ARMOR","BOOTS","OTHER"
     }};
+    constexpr std::array<SDL_FPoint,6> gearPos{{
+        {615.f,235.f},{615.f,315.f},{704.f,174.f},
+        {814.f,235.f},{814.f,315.f},{704.f,395.f}
+    }};
     for(int i=0;i<6;i++){
-        const float x=639.f+float(i%3)*79.f,y=230.f+float(i/3)*79.f;
-        uiBox(renderer,x,y,68.f,68.f);
-        itemIcon(renderer,art,w.equipped[size_t(i)],x+9.f,y+5.f,50.f);
-        fillText(renderer,labels[size_t(i)],int(x+2),int(y+55),1,201,180,127);
+        const float x=gearPos[size_t(i)].x,y=gearPos[size_t(i)].y;
+        uiBox(renderer,x,y,58.f,58.f);
+        itemIcon(renderer,art,w.equipped[size_t(i)],x+6.f,y+4.f,46.f);
+        fillText(renderer,labels[size_t(i)],int(x-2),int(y+60),1,201,180,127);
     }
     uiBox(renderer,78.f,416.f,464.f,86.f);
     const int selected=w.bag[size_t(w.inventorySelection)];
     fillText(renderer,itemView(selected).name,94,434,3,243,216,151);
     fillText(renderer,selected?(itemView(selected).consumable?"CLICK / E: USE":"CLICK / E: EQUIP"):
              "EMPTY SLOT",94,464,2,221,206,180);
-    fillText(renderer,"GOLD: "+std::to_string(w.gold),645,393,2,241,203,114);
+    fillText(renderer,"GOLD: "+std::to_string(w.gold),645,466,2,241,203,114);
     fillText(renderer,"ATK: "+std::to_string(equipment::attack(w.equipped)),
-             644,430,2,240,183,120);
+             748,466,2,240,183,120);
     fillText(renderer,"DEF: "+std::to_string(equipment::defense(w.equipped)),
-             644,458,2,158,212,238);
+             645,492,2,158,212,238);
     const auto& detail=itemView(selected);
     if(selected>0 && !detail.consumable){
         fillText(renderer,"ATK +"+std::to_string(detail.attack)+
                  "  DEF +"+std::to_string(detail.defense),94,484,1,235,203,143);
     }
-    fillText(renderer,"B / I: CLOSE     ARROWS: SELECT     E: USE / EQUIP",
+    fillText(renderer,"B / I: CLOSE   ARROWS: SELECT   E: USE / EQUIP",
              91,508,1,215,198,159);
     drawQuickbar(renderer,w,art);
 }
