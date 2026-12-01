@@ -27,9 +27,9 @@ void enterHome(World& w);
 void returnToVillage(World& w);
 
 void faceHeroToScreen(World& w,float screenX,float screenY){
-    w.mouseCursor={screenX,screenY};
-    w.mouseCursorKnown=true;
-    w.mouseAimActive=true;
+    w.hero.mouseCursor={screenX,screenY};
+    w.hero.mouseCursorKnown=true;
+    w.hero.mouseAimActive=true;
     Vec2 heroScreen=w.hero.pos;
     if(w.scene==Scene::VILLAGE && w.largeVillage){
         const Vec2 camera=village::camera(w.hero.pos);
@@ -80,7 +80,7 @@ void releaseAttack(World& w){
     const float charge=std::clamp(w.hero.bowChargeTimer/0.55f,0.25f,1.f);
     w.hero.bowChargeTimer=0.f;
     const Vec2 direction=normalized(w.hero.facing);
-    w.mouseAimActive=false;
+    w.hero.mouseAimActive=false;
     ArrowProjectile arrow;
     arrow.pos={w.hero.pos.x+direction.x*28.f,
                w.hero.pos.y-22.f+direction.y*28.f};
@@ -145,7 +145,7 @@ void update(World& w,const bool* keys,float dt){
                static_cast<float>(int(keys[SDL_SCANCODE_S])-int(keys[SDL_SCANCODE_W]))};
     auto dir=normalized(input);
     if(dir.x!=0 || dir.y!=0){
-        if(!(w.hero.bowCharging && w.mouseAimActive))
+        if(!(w.hero.bowCharging && w.hero.mouseAimActive))
             w.hero.facing=dir;
         w.hero.moving=true;
         w.hero.animationTime+=dt;
