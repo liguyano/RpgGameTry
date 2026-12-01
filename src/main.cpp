@@ -272,7 +272,7 @@ int main(int argc,char** argv){
                 }
             }
         }else if(world.scene==Scene::SANDBOX){
-            drawSandbox(renderer,world);
+            drawSandbox(renderer,world,art);
         }else if(world.scene==Scene::VILLAGE){
             if(world.largeVillage && art.village){
                 const Vec2 camera=village::camera(world.hero.pos);
