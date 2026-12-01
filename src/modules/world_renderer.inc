@@ -299,6 +299,35 @@ void drawSwordSwing(SDL_Renderer* r,const ArtAssets& art,
                              nullptr,SDL_FLIP_NONE);
     if(weaponId==17)SDL_SetTextureColorMod(art.swordAtlas,255,255,255);
 }
+
+// Draw the currently equipped weapon in the hero's hand (Terraria-style).
+// Uses the same item atlas cells as the inventory icons.
+void drawHeldWeapon(SDL_Renderer* r,const ArtAssets& art,Vec2 hero,
+                    Vec2 facing,int weaponId,float swingRemaining){
+    if(weaponId<=0 || !art.itemsAtlas)return;
+    const auto& info=equipment::item(weaponId);
+    if(info.slot!=0)return;
+    float atlasW=0.f,atlasH=0.f;
+    if(!SDL_GetTextureSize(art.itemsAtlas,&atlasW,&atlasH) ||
+       atlasW<=0.f || atlasH<=0.f)return;
+    constexpr float centersX[6]={141.f,365.f,586.f,810.f,1037.f,1253.f};
+    constexpr float centersY[3]={109.f,278.f,447.f};
+    const SDL_FRect src{
+        (centersX[info.iconColumn]-77.f)*atlasW/1408.f,
+        (centersY[info.iconRow]-73.f)*atlasH/1024.f,
+        154.f*atlasW/1408.f,146.f*atlasH/1024.f
+    };
+    const float angle=std::atan2(facing.y,facing.x)*180.f/combat::PI;
+    const float handX=hero.x+facing.x*10.f+facing.y*9.f;
+    const float handY=hero.y-43.f+facing.y*7.f-facing.x*5.f;
+    const float lift=swingRemaining>0.f?10.f:0.f;
+    const SDL_FRect dst{handX-10.f,handY-25.f-lift,20.f,34.f};
+    if(weaponId==17)SDL_SetTextureColorMod(art.itemsAtlas,170,130,94);
+    SDL_RenderTextureRotated(r,art.itemsAtlas,&src,&dst,
+                             double(angle+35.f),nullptr,SDL_FLIP_NONE);
+    if(weaponId==17)SDL_SetTextureColorMod(art.itemsAtlas,255,255,255);
+}
+
 // A few small translucent pixels near the boots. Particles are spawned in
 // world coordinates, then shifted with the village camera during rendering.
 // Draw before the hero so the feet always remain in the foreground.
