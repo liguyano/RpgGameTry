@@ -29,25 +29,64 @@ bool useQuickSlot(World& world,int slot){
     }
     return false;
 }
+void assignInventoryToQuickSlot(World& world,int slot,int sourceIndex){
+    if(slot<0||slot>=int(world.quickSlots.size()) ||
+       sourceIndex<0||sourceIndex>=int(world.bag.size()))return;
+    const int id=world.bag[size_t(sourceIndex)];
+    if(id>0 && !itemView(id).consumable && itemView(id).slot==0){
+        world.quickSlots[size_t(slot)]=id;
+        world.quickSelected=slot;
+    }
+}
 void clickInventory(World& world,float x,float y){
-    // Backpack: select an item first; it is not automatically equipped or used.
     constexpr float bagX=80.f,bagY=230.f,bagStep=58.f;
     if(x>=bagX&&x<bagX+8*bagStep&&y>=bagY&&y<bagY+3*bagStep){
         const int col=int((x-bagX)/bagStep),row=int((y-bagY)/bagStep);
         world.inventorySelection=row*8+col;
+        world.inventoryDragSource=world.inventorySelection;
         return;
     }
-    // Separate quick-access inventory: clicking a cell assigns the selected
-    // backpack item. Clicking an empty backpack cell clears the quick slot.
-    constexpr float quickX=625.f,quickY=235.f,quickStepX=68.f,quickStepY=82.f;
-    if(x>=quickX&&x<quickX+2*quickStepX&&
-       y>=quickY&&y<quickY+4*quickStepY){
-        const int col=int((x-quickX)/quickStepX);
-        const int row=int((y-quickY)/quickStepY);
-        const int slot=row*2+col;
-        world.quickSlots[size_t(slot)]=world.bag[size_t(world.inventorySelection)];
-        world.quickSelected=slot;
+    // Quickbar directly below the backpack.
+    constexpr float quickX=80.f,quickY=425.f,quickStep=58.f;
+    if(x>=quickX&&x<quickX+8*quickStep&&y>=quickY&&y<quickY+58.f){
+        const int slot=std::clamp(int((x-quickX)/quickStep),0,7);
+        if(world.inventoryDragSource>=0)
+            assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
+        else if(world.bag[size_t(world.inventorySelection)]>0)
+            assignInventoryToQuickSlot(world,slot,world.inventorySelection);
+        else world.quickSlots[size_t(slot)]=0;
+        world.inventoryDragSource=-1;
+        return;
     }
+    // Retain armor/accessory slots, but no weapon equipment slot.
+    constexpr std::array<SDL_FPoint,5> gearPos{{
+        {615.f,235.f},{704.f,174.f},{814.f,235.f},
+        {814.f,315.f},{704.f,395.f}
+    }};
+    constexpr int gearIndex[5]={1,2,3,4,5};
+    for(int i=0;i<5;i++){
+        const float gx=gearPos[size_t(i)].x,gy=gearPos[size_t(i)].y;
+        if(x>=gx&&x<gx+58.f&&y>=gy&&y<gy+58.f){
+            const int slot=gearIndex[i];
+            if(world.equipped[size_t(slot)]){
+                for(auto& item:world.bag)if(!item){
+                    item=world.equipped[size_t(slot)];
+                    world.equipped[size_t(slot)]=0;
+                    break;
+                }
+            }
+            return;
+        }
+    }
+}
+void finishInventoryDrag(World& world,float x,float y){
+    if(world.inventoryDragSource<0)return;
+    constexpr float quickX=80.f,quickY=425.f,quickStep=58.f;
+    if(x>=quickX&&x<quickX+8*quickStep&&y>=quickY&&y<quickY+58.f){
+        const int slot=std::clamp(int((x-quickX)/quickStep),0,7);
+        assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
+    }
+    world.inventoryDragSource=-1;
 }
 void atlasImage(SDL_Renderer* renderer,SDL_Texture* texture,
                 float sx,float sy,float sw,float sh,
@@ -163,7 +202,8 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
     atlasImage(renderer,art.uiAtlas,95,0,370,142,114,120,390,91,1408,1024);
     atlasImage(renderer,art.uiAtlas,610,0,250,145,633,122,242,92,1408,1024);
     fillText(renderer,"BACKPACK",87,183,3,247,222,151);
-    fillText(renderer,"QUICK ACCESS",635,183,2,247,222,151);
+    fillText(renderer,"QUICK BAR",87,407,2,247,222,151);
+    fillText(renderer,"CHARACTER",675,151,2,247,222,151);
     for(int i=0;i<24;i++){
         const int col=i%8,row=i/8;
         const float x=80.f+float(col)*58.f,y=230.f+float(row)*58.f;
@@ -175,26 +215,34 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
             SDL_RenderRect(renderer,&chosen);
         }
     }
-    // Eight independent quick slots, assigned explicitly from the backpack.
     for(int i=0;i<8;i++){
-        const int col=i%2,row=i/2;
-        const float x=625.f+float(col)*68.f,y=235.f+float(row)*82.f;
-        uiBox(renderer,x,y,58.f,58.f);
-        itemIcon(renderer,art,w.quickSlots[size_t(i)],x+7.f,y+5.f,44.f);
-        fillText(renderer,std::to_string(i+1),int(x+43.f),int(y+43.f),1,240,207,147);
+        const float x=80.f+float(i)*58.f,y=425.f;
+        uiBox(renderer,x,y,52.f,52.f);
+        itemIcon(renderer,art,w.quickSlots[size_t(i)],x+5.f,y+4.f,42.f);
+        fillText(renderer,std::to_string(i+1),int(x+39.f),int(y+39.f),1,240,207,147);
         if(i==w.quickSelected){
             color(renderer,240,211,116);
-            SDL_FRect chosen{x-2.f,y-2.f,62.f,62.f};
+            SDL_FRect chosen{x-2.f,y-2.f,56.f,56.f};
             SDL_RenderRect(renderer,&chosen);
         }
     }
-    uiBox(renderer,78.f,416.f,464.f,86.f);
+    paper_doll::draw(renderer,art.heroParts,art.heroArmor,
+                     Vec2{756.f,303.f},Vec2{0.f,1.f},false,0.f,
+                     w.equipped[3]!=0);
+    constexpr std::array<const char*,5> labels{{"SHIELD","HELM","ARMOR","BOOTS","OTHER"}};
+    constexpr std::array<SDL_FPoint,5> gearPos{{
+        {615.f,235.f},{704.f,174.f},{814.f,235.f},
+        {814.f,315.f},{704.f,395.f}
+    }};
+    constexpr int gearIndex[5]={1,2,3,4,5};
+    for(int i=0;i<5;i++){
+        const float x=gearPos[size_t(i)].x,y=gearPos[size_t(i)].y;
+        uiBox(renderer,x,y,58.f,58.f);
+        itemIcon(renderer,art,w.equipped[size_t(gearIndex[i])],x+6.f,y+4.f,46.f);
+        fillText(renderer,labels[size_t(i)],int(x-2),int(y+60),1,201,180,127);
+    }
     const int selected=w.bag[size_t(w.inventorySelection)];
-    fillText(renderer,itemView(selected).name,94,434,3,243,216,151);
-    fillText(renderer,selected?"CLICK QUICK SLOT: ASSIGN":"EMPTY SLOT: CLEAR QUICK SLOT",
-             94,464,2,221,206,180);
-    fillText(renderer,"B / I: CLOSE   ARROWS: SELECT   E: USE ITEM",
-             91,508,1,215,198,159);
-
+    fillText(renderer,itemView(selected).name,94,488,2,243,216,151);
+    fillText(renderer,"CLICK OR DRAG ITEM TO QUICK BAR",280,488,1,221,206,180);
 }
 
