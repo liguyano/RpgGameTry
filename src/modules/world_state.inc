@@ -159,8 +159,10 @@ struct World {
     bool fatherSwordReceived=false; // father gives his old sword only once
     // A new adventurer owns ordinary food, not a collection of rare gear.
     std::array<int,24> bag{{15,16,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}};
+    std::array<int,24> bagCount{{1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}};
     std::array<int,6> equipped{{0,0,0,18,0,0}}; // simple tunic: DEF +1
     std::array<int,8> quickSlots{{0,0,0,0,0,0,0,0}};
+    std::array<int,8> quickCount{{0,0,0,0,0,0,0,0}};
     int quickSelected=0;
     int gold=18;
     Player hero;
