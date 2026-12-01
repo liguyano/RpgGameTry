@@ -13,7 +13,8 @@ void useInventoryItem(World& world,int index){
         // consume a mana potion for no effect.
         if(def.heal==0 || world.hero.hp>=MAX_HEALTH)return;
         world.hero.hp=std::min(MAX_HEALTH,world.hero.hp+def.heal);
-        world.bag[size_t(index)]=0;
+        if(world.bagCount[size_t(index)]>1) --world.bagCount[size_t(index)];
+        else {world.bag[size_t(index)]=0;world.bagCount[size_t(index)]=0;}
     }else if(def.slot>0){
         // Armor, shield, helmet, boots and accessories remain equippable.
         equipment::equip(world.bag,world.equipped,index);
@@ -37,8 +38,17 @@ void assignInventoryToQuickSlot(World& world,int slot,int sourceIndex){
        sourceIndex<0||sourceIndex>=int(world.bag.size()))return;
     const int id=world.bag[size_t(sourceIndex)];
     if(id>0){
-        world.quickSlots[size_t(slot)]=id;
-        world.bag[size_t(sourceIndex)]=0;
+        if(world.quickSlots[size_t(slot)]==id && equipment::stackable(id) &&
+           world.quickCount[size_t(slot)]<equipment::STACK_LIMIT){
+            const int moved=std::min(world.bagCount[size_t(sourceIndex)],
+                                     equipment::STACK_LIMIT-world.quickCount[size_t(slot)]);
+            world.quickCount[size_t(slot)]+=moved;
+            world.bagCount[size_t(sourceIndex)]-=moved;
+            if(world.bagCount[size_t(sourceIndex)]==0)world.bag[size_t(sourceIndex)]=0;
+        }else{
+            std::swap(world.quickSlots[size_t(slot)],world.bag[size_t(sourceIndex)]);
+            std::swap(world.quickCount[size_t(slot)],world.bagCount[size_t(sourceIndex)]);
+        }
         world.quickSelected=slot;
         world.inventorySelection=sourceIndex;
     }
@@ -46,22 +56,44 @@ void assignInventoryToQuickSlot(World& world,int slot,int sourceIndex){
 void swapBagCells(World& world,int a,int b){
     if(a<0||a>=16||b<0||b>=16||a==b)return;
     std::swap(world.bag[size_t(a)],world.bag[size_t(b)]);
+    std::swap(world.bagCount[size_t(a)],world.bagCount[size_t(b)]);
     world.inventorySelection=b;
 }
 void swapQuickSlots(World& world,int a,int b){
     if(a<0||a>=8||b<0||b>=8||a==b)return;
     std::swap(world.quickSlots[size_t(a)],world.quickSlots[size_t(b)]);
+    std::swap(world.quickCount[size_t(a)],world.quickCount[size_t(b)]);
     world.quickSelected=b;
 }
 void moveQuickToBag(World& world,int quick,int bag){
     if(quick<0||quick>=8||bag<0||bag>=16)return;
-    std::swap(world.quickSlots[size_t(quick)],world.bag[size_t(bag)]);
+    if(world.quickSlots[size_t(quick)]==world.bag[size_t(bag)] &&
+       equipment::stackable(world.bag[size_t(bag)]) &&
+       world.bagCount[size_t(bag)]<equipment::STACK_LIMIT){
+        const int moved=std::min(world.quickCount[size_t(quick)],
+                                 equipment::STACK_LIMIT-world.bagCount[size_t(bag)]);
+        world.bagCount[size_t(bag)]+=moved;world.quickCount[size_t(quick)]-=moved;
+        if(world.quickCount[size_t(quick)]==0)world.quickSlots[size_t(quick)]=0;
+    }else{
+        std::swap(world.quickSlots[size_t(quick)],world.bag[size_t(bag)]);
+        std::swap(world.quickCount[size_t(quick)],world.bagCount[size_t(bag)]);
+    }
     world.inventorySelection=bag;
     world.quickSelected=quick;
 }
 void moveBagToQuick(World& world,int bag,int quick){
     if(bag<0||bag>=16||quick<0||quick>=8)return;
-    std::swap(world.bag[size_t(bag)],world.quickSlots[size_t(quick)]);
+    if(world.bag[size_t(bag)]==world.quickSlots[size_t(quick)] &&
+       equipment::stackable(world.bag[size_t(bag)]) &&
+       world.quickCount[size_t(quick)]<equipment::STACK_LIMIT){
+        const int moved=std::min(world.bagCount[size_t(bag)],
+                                 equipment::STACK_LIMIT-world.quickCount[size_t(quick)]);
+        world.quickCount[size_t(quick)]+=moved;world.bagCount[size_t(bag)]-=moved;
+        if(world.bagCount[size_t(bag)]==0)world.bag[size_t(bag)]=0;
+    }else{
+        std::swap(world.bag[size_t(bag)],world.quickSlots[size_t(quick)]);
+        std::swap(world.bagCount[size_t(bag)],world.quickCount[size_t(quick)]);
+    }
     world.inventorySelection=bag;
     world.quickSelected=quick;
 }
@@ -118,6 +150,7 @@ void clickInventory(World& world,float x,float y){
             if(world.equipped[size_t(slot)]){
                 for(int j=0;j<16;j++)if(world.bag[size_t(j)]==0){
                     world.bag[size_t(j)]=world.equipped[size_t(slot)];
+                    world.bagCount[size_t(j)]=1;
                     world.equipped[size_t(slot)]=0;
                     break;
                 }
@@ -276,6 +309,8 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
         const float x=80.f+float(col)*58.f,y=230.f+float(row)*58.f;
         uiBox(renderer,x,y,52.f,52.f);
         itemIcon(renderer,art,w.bag[size_t(i)],x+5.f,y+5.f,42.f);
+        if(w.bagCount[size_t(i)]>1)fillText(renderer,std::to_string(w.bagCount[size_t(i)]),
+            int(x+31.f),int(y+37.f),1,255,255,255);
         if(i==w.inventorySelection){
             color(renderer,(w.inventoryDragSource==i)?255:253,
                              (w.inventoryDragSource==i)?170:222,
@@ -290,6 +325,8 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
         const float x=80.f+float(i)*58.f,y=346.f;
         uiBox(renderer,x,y,52.f,52.f);
         itemIcon(renderer,art,w.quickSlots[size_t(i)],x+5.f,y+4.f,42.f);
+        if(w.quickCount[size_t(i)]>1)fillText(renderer,std::to_string(w.quickCount[size_t(i)]),
+            int(x+31.f),int(y+37.f),1,255,255,255);
         fillText(renderer,std::to_string(i+1),int(x+39.f),int(y+39.f),1,240,207,147);
         if(i==w.quickSelected){
             color(renderer,240,211,116);
