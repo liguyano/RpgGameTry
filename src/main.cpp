@@ -353,10 +353,12 @@ int main(int argc,char** argv){
             }
 
         }
-        if(world.scene==Scene::OUTSKIRTS && world.story>=9)
-            drawSwordSwing(renderer,art,heroScreen,
-                           world.hero.facing,world.hero.slashTimer,
-                           world.quickSlots[size_t(world.quickSelected)]);
+        if(world.scene==Scene::OUTSKIRTS && world.story>=9){
+            const int activeItem=world.quickSlots[size_t(world.quickSelected)];
+            if(activeItem>0 && equipment::item(activeItem).slot==0)
+                drawSwordSwing(renderer,art,heroScreen,
+                               world.hero.facing,world.hero.slashTimer,activeItem);
+        }
         if(world.scene==Scene::SHOP)
             drawShopFurniture(renderer,art,world.hero.pos.y,true);
         if(world.scene==Scene::VILLAGE && world.largeVillage){
