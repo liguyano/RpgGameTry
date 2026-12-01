@@ -56,6 +56,19 @@ void spawnTestEnemies(World& w){
         {{867,475},equipment::ENEMY_HEALTH,0,6},{{550,510},equipment::ENEMY_HEALTH,0,7}
     };
 }
+void enterSandbox(World& w){
+    w.scene=Scene::SANDBOX;
+    // Spawn just beyond the village's eastern exit; the camera centers here.
+    w.hero.pos={SANDBOX_TILE*2.f,0.f};
+    w.hero.facing={1.f,0.f};
+    w.hero.moving=false;
+    w.dialogue.clear();
+    w.enemies.clear();
+    w.arrows.clear();
+    updateSandboxCamera(w);
+    // Generate the first chunk immediately so entry visibly changes scenes.
+    ensureSandboxChunk(w,0,0);
+}
 void goOutskirts(World& w){
     w.scene=Scene::OUTSKIRTS;
     w.story=std::max(w.story,9);
