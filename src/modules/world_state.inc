@@ -21,6 +21,9 @@ struct Player {
     float slashDuration=combat::SWING_DURATION;
     bool bowCharging=false;
     float bowChargeTimer=0.f;
+    bool mouseAimActive=false;
+    bool mouseCursorKnown=false;
+    Vec2 mouseCursor{};
     float hurtTimer=0;
     int kills=0;
     bool moving=false;
