@@ -814,7 +814,8 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.goblinAtlas=loadCombatAtlas(renderer,"goblin.png");
     result.swordAtlas=loadCombatAtlas(renderer,"sword_attack.png");
     result.bowAtlas=loadArt(renderer,"bow_arraw.png");
-    result.sandboxTileset=loadArt(renderer,"grass_dirt_stone_sand.png");
+    // Remove only the edge-connected black atlas background; preserve dark tile pixels.
+    result.sandboxTileset=loadCombatAtlas(renderer,"grass_dirt_stone_sand.png");
     if(result.sandboxTileset){
         SDL_SetTextureBlendMode(result.sandboxTileset,SDL_BLENDMODE_BLEND);
         float tw=0.f,th=0.f;
