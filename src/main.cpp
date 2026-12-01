@@ -132,24 +132,26 @@ int main(int argc,char** argv){
                         ev.button.y>=541.f && ev.button.y<592.f){
                     world.quickSelected=std::clamp(int((ev.button.x-281.f)/50.f),0,7);
                 }
-                else if(world.scene==Scene::OUTSKIRTS && world.story>=9 &&
-                        world.dialogue.empty()){
-                    const Vec2 towardMouse{
-                        ev.button.x-world.hero.pos.x,
-                        ev.button.y-world.hero.pos.y
-                    };
-                    if(game::distanceSquared({0.f,0.f},towardMouse)>16.f)
-                        world.hero.facing=normalized(towardMouse);
+                else if(!world.dialogue.empty()==false && !world.shopMenu){
+                    faceHeroToScreen(world,float(ev.button.x),float(ev.button.y));
                     attack(world);
                 }
             }
             if(ev.type==SDL_EVENT_MOUSE_BUTTON_UP &&
-               ev.button.button==SDL_BUTTON_LEFT && world.inventoryOpen){
+               ev.button.button==SDL_BUTTON_LEFT){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
                 world.inventoryMouseX=float(ev.button.x);
                 world.inventoryMouseY=float(ev.button.y);
-                finishInventoryDrag(world,ev.button.x,ev.button.y);
-                world.inventoryMouseHeld=false;
+                if(world.inventoryOpen){
+                    finishInventoryDrag(world,ev.button.x,ev.button.y);
+                    world.inventoryMouseHeld=false;
+                }else if(world.hero.bowCharging){
+                    faceHeroToScreen(world,float(ev.button.x),float(ev.button.y));
+                    releaseAttack(world);
+                }
+            }
+            if(ev.type==SDL_EVENT_KEY_UP && ev.key.key==SDLK_SPACE){
+                releaseAttack(world);
             }
             if(ev.type==SDL_EVENT_KEY_DOWN && ev.key.repeat==0){
                 if(world.won && world.scene==Scene::OUTSKIRTS &&
@@ -363,12 +365,14 @@ int main(int argc,char** argv){
             }
 
         }
-        if(world.scene==Scene::OUTSKIRTS && world.story>=9){
-            const int activeItem=world.quickSlots[size_t(world.quickSelected)];
-            if(activeItem>0 && equipment::item(activeItem).slot==0)
-                drawSwordSwing(renderer,art,heroScreen,
-                               world.hero.facing,world.hero.slashTimer,activeItem);
-        }
+        const int activeItem=world.quickSlots[size_t(world.quickSelected)];
+        if(activeItem>0 && equipment::item(activeItem).slot==0 && activeItem!=3)
+            drawSwordSwing(renderer,art,heroScreen,
+                           world.hero.facing,world.hero.slashTimer,activeItem);
+        drawArrowProjectiles(renderer,art,world.arrows,stepCamera);
+        if(world.hero.bowCharging)
+            drawBowCharge(renderer,art,heroScreen,world.hero.facing,
+                          world.hero.bowChargeTimer);
         if(world.scene==Scene::SHOP)
             drawShopFurniture(renderer,art,world.hero.pos.y,true);
         if(world.scene==Scene::VILLAGE && world.largeVillage){
