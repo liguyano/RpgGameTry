@@ -157,6 +157,38 @@ void updateArrows(World& w,float dt){
     }
     if(w.hero.kills>=8 && w.scene==Scene::OUTSKIRTS && !w.enemies.empty())w.won=true;
 }
+uint32_t sandboxNoise(int x,int y,uint32_t seed){
+    uint32_t n=uint32_t(x)*0x8da6b343U ^ uint32_t(y)*0xd8163841U ^ seed;
+    n^=n>>13;n*=0x85ebca6bU;n^=n>>16;n*=0xc2b2ae35U;return n^(n>>16);
+}
+SandboxChunk& ensureSandboxChunk(World& w,int cx,int cy){
+    ChunkCoord key{cx,cy};
+    auto it=w.sandboxChunks.find(key);
+    if(it!=w.sandboxChunks.end())return it->second;
+    SandboxChunk chunk;
+    for(int y=0;y<SANDBOX_CHUNK_TILES;y++)for(int x=0;x<SANDBOX_CHUNK_TILES;x++){
+        const int wx=cx*SANDBOX_CHUNK_TILES+x,wy=cy*SANDBOX_CHUNK_TILES+y;
+        const uint32_t n=sandboxNoise(wx,wy,w.sandboxSeed);
+        // Mostly grass, with broad deterministic patches of dirt, stone and sand.
+        const uint32_t broad=sandboxNoise(wx/9,wy/9,w.sandboxSeed^0xA53U)%100U;
+        uint8_t tile=0;
+        if(broad<13U)tile=1;
+        else if(broad>=13U&&broad<20U)tile=2;
+        else if(broad>=20U&&broad<28U)tile=3;
+        if(n%29U==0U)tile=uint8_t((tile+1U+(n%3U))%4U);
+        chunk.tiles[size_t(y*SANDBOX_CHUNK_TILES+x)]=tile;
+    }
+    return w.sandboxChunks.emplace(key,std::move(chunk)).first->second;
+}
+uint8_t sandboxTileAt(World& w,int tx,int ty){
+    const int cx=int(std::floor(double(tx)/SANDBOX_CHUNK_TILES));
+    const int cy=int(std::floor(double(ty)/SANDBOX_CHUNK_TILES));
+    const int lx=tx-cx*SANDBOX_CHUNK_TILES,ly=ty-cy*SANDBOX_CHUNK_TILES;
+    return ensureSandboxChunk(w,cx,cy).tiles[size_t(ly*SANDBOX_CHUNK_TILES+lx)];
+}
+void updateSandboxCamera(World& w){
+    w.sandboxCamera={w.hero.pos.x-WIDTH/2.f,w.hero.pos.y-HEIGHT/2.f};
+}
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
     w.time+=dt;
@@ -197,6 +229,10 @@ void update(World& w,const bool* keys,float dt){
         }else if(w.scene==Scene::OUTSKIRTS){
             east_map::move(w.hero.pos,{dir.x*PLAYER_SPEED,dir.y*PLAYER_SPEED},
                            dt,10.f);
+        }else if(w.scene==Scene::SANDBOX){
+            w.hero.pos.x+=dir.x*PLAYER_SPEED*dt;
+            w.hero.pos.y+=dir.y*PLAYER_SPEED*dt;
+            updateSandboxCamera(w);
         }else{
             if(w.largeVillage)village::move(w.hero.pos,{dir.x*PLAYER_SPEED,dir.y*PLAYER_SPEED},dt,8);
             else moveBody(w.hero.pos,{dir.x*PLAYER_SPEED,dir.y*PLAYER_SPEED},dt,11);
@@ -218,6 +254,12 @@ void update(World& w,const bool* keys,float dt){
             return;
         }
         if(w.scene==Scene::VILLAGE){
+            if(w.largeVillage && dir.x>0.3f && w.hero.pos.x>=village::WORLD_W-34.f){
+                w.scene=Scene::SANDBOX;
+                w.hero.pos={32.f,w.hero.pos.y-village::WORLD_H*.5f};
+                w.enemies.clear();w.arrows.clear();updateSandboxCamera(w);
+                return;
+            }
             const Vec2 door=w.largeVillage?village::pos(405.f,362.f):Vec2{400.f,275.f};
             if(dir.y<-.30f && withinRange(w.hero.pos,door,44.f)){
                 enterHome(w);
@@ -243,6 +285,7 @@ void update(World& w,const bool* keys,float dt){
             return;
         }
     }
+    if(w.scene==Scene::SANDBOX)return;
     if(w.scene!=Scene::OUTSKIRTS)return;
     // Each goblin has a persistent role/slot relative to the hero, so the
     // pack separates into a front threat, flankers and rear harassers.
