@@ -48,8 +48,21 @@ void clickInventory(World& world,float x,float y){
     // First two rows are the backpack (16 cells).
     if(x>=gridX&&x<gridX+8*step&&y>=gridY&&y<gridY+2*step){
         const int col=int((x-gridX)/step),row=int((y-gridY)/step);
-        world.inventorySelection=row*8+col;
-        world.inventoryDragSource=world.inventorySelection;
+        const int cell=row*8+col;
+        // If a quickbar item was selected, move it back into this empty
+        // backpack cell (click-click mode).
+        if(world.inventoryDragQuickSource>=0){
+            if(world.bag[size_t(cell)]==0){
+                world.bag[size_t(cell)]=world.quickSlots[size_t(world.inventoryDragQuickSource)];
+                world.quickSlots[size_t(world.inventoryDragQuickSource)]=0;
+            }
+            world.inventoryDragQuickSource=-1;
+            world.inventoryDragSource=-1;
+            world.inventorySelection=cell;
+            return;
+        }
+        world.inventorySelection=cell;
+        world.inventoryDragSource=cell;
         return;
     }
     // The third row is the quickbar itself (no duplicate quickbar below).
@@ -60,8 +73,11 @@ void clickInventory(World& world,float x,float y){
            world.bag[size_t(world.inventoryDragSource)]>0){
             assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
             world.inventoryDragSource=-1;
+            world.inventoryDragQuickSource=-1;
         }else{
             world.quickSelected=slot;
+            world.inventoryDragQuickSource=slot;
+            world.inventoryDragSource=-1;
         }
         return;
     }
@@ -87,16 +103,32 @@ void clickInventory(World& world,float x,float y){
     }
 }
 void finishInventoryDrag(World& world,float x,float y){
-    if(world.inventoryDragSource<0)return;
     constexpr float gridX=80.f,gridY=230.f,step=58.f;
-    if(world.inventoryDragSource<16 &&
+    // Backpack -> quickbar.
+    if(world.inventoryDragSource>=0 && world.inventoryDragSource<16 &&
        x>=gridX&&x<gridX+8*step&&y>=gridY+2*step&&y<gridY+3*step){
         const int slot=std::clamp(int((x-gridX)/step),0,7);
         assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
         world.inventoryDragSource=-1;
+        world.inventoryDragQuickSource=-1;
+        return;
     }
-    // If the mouse is released over the source/backpack, keep the selected
-    // source alive so the player can click a quickbar cell as a second step.
+    // Quickbar -> empty backpack cell.
+    if(world.inventoryDragQuickSource>=0 &&
+       x>=gridX&&x<gridX+8*step&&y>=gridY&&y<gridY+2*step){
+        const int col=std::clamp(int((x-gridX)/step),0,7);
+        const int row=std::clamp(int((y-gridY)/step),0,1);
+        const int cell=row*8+col;
+        const int slot=world.inventoryDragQuickSource;
+        if(world.bag[size_t(cell)]==0 && world.quickSlots[size_t(slot)]>0){
+            world.bag[size_t(cell)]=world.quickSlots[size_t(slot)];
+            world.quickSlots[size_t(slot)]=0;
+            world.inventorySelection=cell;
+        }
+        world.inventoryDragQuickSource=-1;
+        return;
+    }
+    // Keep source active for the click-backpack-cell alternative.
 }
 void atlasImage(SDL_Renderer* renderer,SDL_Texture* texture,
                 float sx,float sy,float sw,float sh,
