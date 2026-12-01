@@ -83,6 +83,13 @@ int main(int argc,char** argv){
         SDL_Event ev;
         while(SDL_PollEvent(&ev)){
             if(ev.type==SDL_EVENT_QUIT)running=false;
+            if(ev.type==SDL_EVENT_MOUSE_WHEEL &&
+               !world.inventoryOpen && !world.shopMenu){
+                if(ev.wheel.y>0)
+                    world.quickSelected=(world.quickSelected+7)%8;
+                else if(ev.wheel.y<0)
+                    world.quickSelected=(world.quickSelected+1)%8;
+            }
             if(ev.type==SDL_EVENT_MOUSE_MOTION && world.shopMenu){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
                 const int hovered=shopItemAt(ev.motion.x,ev.motion.y);
@@ -113,6 +120,11 @@ int main(int argc,char** argv){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
                 if(world.shopMenu)handleShopClick(world,ev.button.x,ev.button.y);
                 else if(world.inventoryOpen)clickInventory(world,ev.button.x,ev.button.y);
+                else if(!world.inventoryOpen && !world.shopMenu &&
+                        ev.button.x>=281.f && ev.button.x<681.f &&
+                        ev.button.y>=541.f && ev.button.y<592.f){
+                    world.quickSelected=std::clamp(int((ev.button.x-281.f)/50.f),0,7);
+                }
                 else if(world.scene==Scene::OUTSKIRTS && world.story>=9 &&
                         world.dialogue.empty()){
                     const Vec2 towardMouse{
@@ -336,9 +348,6 @@ int main(int argc,char** argv){
             }
 
         }
-        // Keep the equipped weapon visible in the hero's hand, even while idle.
-        drawHeldWeapon(renderer,art,heroScreen,world.hero.facing,
-                       world.equipped[0],world.hero.slashTimer);
         if(world.scene==Scene::OUTSKIRTS && world.story>=9)
             drawSwordSwing(renderer,art,heroScreen,
                            world.hero.facing,world.hero.slashTimer,world.equipped[0]);
