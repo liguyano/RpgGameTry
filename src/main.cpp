@@ -132,7 +132,7 @@ int main(int argc,char** argv){
                         ev.button.y>=541.f && ev.button.y<592.f){
                     world.quickSelected=std::clamp(int((ev.button.x-281.f)/50.f),0,7);
                 }
-                else if(!world.dialogue.empty()==false && !world.shopMenu){
+                else if(world.dialogue.empty() && !world.shopMenu){
                     faceHeroToScreen(world,float(ev.button.x),float(ev.button.y));
                     attack(world);
                 }
