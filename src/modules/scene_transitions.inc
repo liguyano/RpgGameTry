@@ -97,13 +97,8 @@ void interact(World& w){
     if(w.scene==Scene::HOME &&
        withinRange(w.hero.pos,w.family[1].position,72) &&
        !w.fatherSwordReceived){
-        bool received=false;
-        if(w.equipped[0]==0){
-            w.equipped[0]=17; // start wearing the weak sword immediately
-            received=true;
-        }else{
-            received=equipment::addToBag(w.bag,17);
-        }
+        // Weapons now live in the backpack/quickbar, never in armor slots.
+        const bool received=equipment::addToBag(w.bag,17);
         if(received){
             w.fatherSwordReceived=true;
             if(w.story==1)w.story=2;
