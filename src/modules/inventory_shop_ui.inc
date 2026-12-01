@@ -36,7 +36,7 @@ void assignInventoryToQuickSlot(World& world,int slot,int sourceIndex){
     if(slot<0||slot>=int(world.quickSlots.size()) ||
        sourceIndex<0||sourceIndex>=int(world.bag.size()))return;
     const int id=world.bag[size_t(sourceIndex)];
-    if(id>0 && !itemView(id).consumable && itemView(id).slot==0){
+    if(id>0){
         world.quickSlots[size_t(slot)]=id;
         world.quickSelected=slot;
     }
@@ -47,18 +47,19 @@ void clickInventory(World& world,float x,float y){
         const int col=int((x-bagX)/bagStep),row=int((y-bagY)/bagStep);
         world.inventorySelection=row*8+col;
         world.inventoryDragSource=world.inventorySelection;
-        useInventoryItem(world,world.inventorySelection);
         return;
     }
     // Quickbar directly below the backpack.
     constexpr float quickX=80.f,quickY=425.f,quickStep=58.f;
     if(x>=quickX&&x<quickX+8*quickStep&&y>=quickY&&y<quickY+58.f){
         const int slot=std::clamp(int((x-quickX)/quickStep),0,7);
-        if(world.inventoryDragSource>=0)
-            assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
-        else if(world.bag[size_t(world.inventorySelection)]>0)
-            assignInventoryToQuickSlot(world,slot,world.inventorySelection);
-        else world.quickSlots[size_t(slot)]=0;
+        const int source=(world.inventoryDragSource>=0)
+            ?world.inventoryDragSource:world.inventorySelection;
+        if(source>=0 && source<int(world.bag.size()) &&
+           world.bag[size_t(source)]>0)
+            assignInventoryToQuickSlot(world,slot,source);
+        else
+            world.quickSlots[size_t(slot)]=0;
         world.inventoryDragSource=-1;
         return;
     }
