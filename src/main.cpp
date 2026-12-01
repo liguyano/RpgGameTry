@@ -92,6 +92,23 @@ int main(int argc,char** argv){
                 }
             }
             if(ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN &&
+               ev.button.button==SDL_BUTTON_RIGHT){
+                SDL_ConvertEventToRenderCoordinates(renderer,&ev);
+                if(!world.inventoryOpen){
+                    if(world.won && world.scene==Scene::OUTSKIRTS){
+                        returnToVillage(world);
+                    }else if(world.shopMenu){
+                        purchaseShopSelection(world);
+                    }else if(!world.dialogue.empty()){
+                        if(size_t(world.dialogueAge*34.f)<world.dialogue.size())
+                            world.dialogueAge=float(world.dialogue.size())/34.f+1.f;
+                        else interact(world);
+                    }else{
+                        interact(world);
+                    }
+                }
+            }
+            if(ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN &&
                ev.button.button==SDL_BUTTON_LEFT){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
                 if(world.shopMenu)handleShopClick(world,ev.button.x,ev.button.y);
