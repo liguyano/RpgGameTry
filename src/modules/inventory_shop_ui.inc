@@ -14,7 +14,10 @@ void useInventoryItem(World& world,int index){
         if(def.heal==0 || world.hero.hp>=MAX_HEALTH)return;
         world.hero.hp=std::min(MAX_HEALTH,world.hero.hp+def.heal);
         world.bag[size_t(index)]=0;
-    } // Non-consumables stay in the backpack until assigned to a quick slot.
+    }else if(def.slot>0){
+        // Armor, shield, helmet, boots and accessories remain equippable.
+        equipment::equip(world.bag,world.equipped,index);
+    } // Weapons are assigned to the quick bar instead of an equipment slot.
 }
 bool useQuickSlot(World& world,int slot){
     if(slot<0||slot>=int(world.quickSlots.size()))return false;
@@ -44,6 +47,7 @@ void clickInventory(World& world,float x,float y){
         const int col=int((x-bagX)/bagStep),row=int((y-bagY)/bagStep);
         world.inventorySelection=row*8+col;
         world.inventoryDragSource=world.inventorySelection;
+        useInventoryItem(world,world.inventorySelection);
         return;
     }
     // Quickbar directly below the backpack.
