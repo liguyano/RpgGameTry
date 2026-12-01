@@ -19,12 +19,21 @@ struct Player {
     Vec2 facing{0,1};
     float slashTimer=0;
     float slashDuration=combat::SWING_DURATION;
+    bool bowCharging=false;
+    float bowChargeTimer=0.f;
     float hurtTimer=0;
     int kills=0;
     bool moving=false;
     float animationTime=0.f;
 };
 enum class Scene { HOME, VILLAGE, SHOP, OUTSKIRTS };
+struct ArrowProjectile {
+    Vec2 pos{};
+    Vec2 velocity{};
+    float life=2.f;
+    float angle=0.f;
+    int damage=6;
+};
 
 // Each relative follows a small safe route within the cottage, with pauses and
 // direction changes. The location is authoritative for rendering and E interaction.
@@ -170,6 +179,7 @@ struct World {
     std::array<FamilyMotion,3> family{initialFamily(0),initialFamily(1),initialFamily(2)};
     std::array<VillagerMotion,VILLAGER_COUNT> villagers=initialVillagers();
     std::vector<Enemy> enemies;
+    std::vector<ArrowProjectile> arrows;
     bool won=false, lost=false;
     float time=0;
     float spawnTimer=0;
@@ -200,6 +210,7 @@ struct ArtAssets {
     SDL_Texture* shopBackground=nullptr;
     SDL_Texture* goblinAtlas=nullptr;
     SDL_Texture* swordAtlas=nullptr;
+    SDL_Texture* bowAtlas=nullptr;
     SDL_Texture* tunicAtlas=nullptr;
     SDL_Texture* heroParts=nullptr;
     SDL_Texture* heroArmor=nullptr;
