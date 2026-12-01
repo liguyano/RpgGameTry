@@ -204,6 +204,9 @@ struct World {
     int wave=0;
 };
 
+// Declared here because world_renderer.inc is included before gameplay.inc.
+uint8_t sandboxTileAt(World& w,int tx,int ty);
+
 void showDialogue(World& w,const char* speaker,const char* words);
 
 struct ArtAssets {
