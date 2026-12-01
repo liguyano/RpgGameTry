@@ -112,8 +112,7 @@ void updateArrows(World& w,float dt){
                 break;
             }
         }
-        if(hit || it->life<=0.f || it->pos.x<-40.f || it->pos.x>WIDTH+40.f ||
-           it->pos.y<-40.f || it->pos.y>HEIGHT+40.f)
+        if(hit || it->life<=0.f)
             it=w.arrows.erase(it);
         else ++it;
     }
