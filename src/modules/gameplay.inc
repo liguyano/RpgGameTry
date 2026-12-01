@@ -94,30 +94,65 @@ void releaseAttack(World& w){
                                       equipment::ENEMY_DEFENSE);
     w.arrows.push_back(arrow);
 }
+bool arrowBlockedByWorld(const World& w,Vec2 p){
+    constexpr float radius=2.5f;
+    switch(w.scene){
+        case Scene::HOME:
+            // Match the walkable interior bounds used by the player controller.
+            return p.x<88.f+radius || p.x>float(WIDTH-90)-radius ||
+                   p.y<112.f+radius || p.y>float(HEIGHT-86)-radius;
+        case Scene::VILLAGE:
+            if(w.largeVillage)return village::blocked(p,radius);
+            // The compact village scene has no polygon obstacle map; keep
+            // projectiles inside the same playable viewport as the hero.
+            return p.x<12.f+radius || p.x>float(WIDTH-12)-radius ||
+                   p.y<12.f+radius || p.y>float(HEIGHT-12)-radius;
+        case Scene::SHOP:
+            return shop::collides(p,radius);
+        case Scene::OUTSKIRTS:
+            return east_map::blocked(p,radius);
+    }
+    return true;
+}
 void updateArrows(World& w,float dt){
     for(auto it=w.arrows.begin();it!=w.arrows.end();){
-        it->pos.x+=it->velocity.x*dt;
-        it->pos.y+=it->velocity.y*dt;
         it->life-=dt;
-        bool hit=false;
-        if(w.scene==Scene::OUTSKIRTS && w.story>=9){
-            for(auto& enemy:w.enemies){
-                if(enemy.hp<=0 || game::distanceSquared(it->pos,enemy.pos)>22.f*22.f)continue;
-                enemy.hp=game::damage(enemy.hp,it->damage);
-                enemy.damageNumber=it->damage;
-                enemy.floatDamage=.58f;
-                enemy.flash=.24f;
-                enemy.stagger=combat::ENEMY_STAGGER;
-                enemy.preparing=false;
-                enemy.windup=0.f;
-                enemy.attackTimer=std::max(enemy.attackTimer,.35f);
-                if(enemy.hp==0)++w.hero.kills;
-                hit=true;
+        bool remove=it->life<=0.f;
+        bool hitEnemy=false;
+        // Sub-step the projectile path so a fast arrow cannot tunnel through
+        // thin walls, furniture, rocks, or an enemy between rendered frames.
+        const float travel=std::sqrt(it->velocity.x*it->velocity.x+
+                                     it->velocity.y*it->velocity.y)*dt;
+        const int steps=std::max(1,int(std::ceil(travel/3.f)));
+        const float stepDt=dt/float(steps);
+        for(int step=0;step<steps && !remove;step++){
+            const Vec2 next{it->pos.x+it->velocity.x*stepDt,
+                            it->pos.y+it->velocity.y*stepDt};
+            if(arrowBlockedByWorld(w,next)){
+                remove=true;
                 break;
             }
+            it->pos=next;
+            if(w.scene==Scene::OUTSKIRTS && w.story>=9){
+                for(auto& enemy:w.enemies){
+                    if(enemy.hp<=0 ||
+                       game::distanceSquared(it->pos,enemy.pos)>24.f*24.f)continue;
+                    enemy.hp=game::damage(enemy.hp,it->damage);
+                    enemy.damageNumber=it->damage;
+                    enemy.floatDamage=.58f;
+                    enemy.flash=.24f;
+                    enemy.stagger=combat::ENEMY_STAGGER;
+                    enemy.preparing=false;
+                    enemy.windup=0.f;
+                    enemy.attackTimer=std::max(enemy.attackTimer,.35f);
+                    if(enemy.hp==0)++w.hero.kills;
+                    hitEnemy=true;
+                    remove=true;
+                    break;
+                }
+            }
         }
-        if(hit || it->life<=0.f)
-            it=w.arrows.erase(it);
+        if(remove || hitEnemy)it=w.arrows.erase(it);
         else ++it;
     }
     if(w.hero.kills>=8 && w.scene==Scene::OUTSKIRTS && w.story>=9)w.won=true;
