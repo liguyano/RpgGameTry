@@ -33,6 +33,10 @@ enum class Scene { HOME, VILLAGE, SHOP, OUTSKIRTS, SANDBOX };
 inline constexpr int SANDBOX_TILE=32;
 inline constexpr int SANDBOX_CHUNK_TILES=32;
 inline constexpr float SANDBOX_CHUNK_SIZE=float(SANDBOX_TILE*SANDBOX_CHUNK_TILES);
+uint32_t sandboxNoise(int x,int y,uint32_t seed){
+    uint32_t n=uint32_t(x)*0x8da6b343U ^ uint32_t(y)*0xd8163841U ^ seed;
+    n^=n>>13;n*=0x85ebca6bU;n^=n>>16;n*=0xc2b2ae35U;return n^(n>>16);
+}
 struct SandboxChunk { std::array<uint8_t,SANDBOX_CHUNK_TILES*SANDBOX_CHUNK_TILES> tiles{}; };
 struct ChunkCoord { int x=0,y=0; bool operator==(const ChunkCoord& o)const{return x==o.x&&y==o.y;} };
 struct ChunkCoordHash { size_t operator()(const ChunkCoord& c)const noexcept{
