@@ -3,6 +3,9 @@
 void reset(World& w){
     w=World{};
     w.hero.pos={480,470};
+    // Bow is available in the first quick slot immediately for combat testing.
+    w.quickSlots[0]=3;
+    w.quickCount[0]=1;
     showDialogue(w,"NARRATOR","ASHVALE. A QUIET MORNING.\nTHE FIRE IS WARM AND HOME IS SAFE.");
     /* The old encounter is saved until the story reaches the road. */
     w.enemies={
@@ -23,14 +26,33 @@ void exitShop(World& w);
 void enterHome(World& w);
 void returnToVillage(World& w);
 
+void faceHeroToScreen(World& w,float screenX,float screenY){
+    Vec2 heroScreen=w.hero.pos;
+    if(w.scene==Scene::VILLAGE && w.largeVillage){
+        const Vec2 camera=village::camera(w.hero.pos);
+        heroScreen.x-=camera.x;heroScreen.y-=camera.y;
+    }
+    const Vec2 toward{screenX-heroScreen.x,screenY-heroScreen.y};
+    if(game::distanceSquared({0.f,0.f},toward)>16.f)
+        w.hero.facing=normalized(toward);
+}
 void attack(World& w){
-    if(w.story<9 || w.scene!=Scene::OUTSKIRTS || !w.dialogue.empty() ||
-       w.won || w.lost || w.hero.slashTimer>0.f)return;
+    if(!w.dialogue.empty() || w.inventoryOpen || w.shopMenu ||
+       w.won || w.lost)return;
+    const int activeItem=w.quickSlots[size_t(w.quickSelected)];
+    if(activeItem==3){
+        if(!w.hero.bowCharging){
+            w.hero.bowCharging=true;
+            w.hero.bowChargeTimer=0.f;
+        }
+        return;
+    }
+    if(w.hero.slashTimer>0.f)return;
     w.hero.slashTimer=combat::SWING_DURATION;
+    if(w.scene!=Scene::OUTSKIRTS || w.story<9)return;
     for(auto& e:w.enemies){
         if(e.hp<=0 || !combat::swordHits(w.hero.pos,w.hero.facing,e.pos))continue;
         auto activeLoadout=w.equipped;
-        const int activeItem=w.quickSlots[size_t(w.quickSelected)];
         activeLoadout[0]=(activeItem>0 && equipment::item(activeItem).slot==0)
             ?activeItem:0;
         const int dealt=equipment::hitDamage(equipment::attack(activeLoadout),
@@ -49,6 +71,54 @@ void attack(World& w){
     }
     if(w.hero.kills>=8)w.won=true;
 }
+void releaseAttack(World& w){
+    if(!w.hero.bowCharging)return;
+    w.hero.bowCharging=false;
+    const float charge=std::clamp(w.hero.bowChargeTimer/0.55f,0.25f,1.f);
+    w.hero.bowChargeTimer=0.f;
+    const Vec2 direction=normalized(w.hero.facing);
+    ArrowProjectile arrow;
+    arrow.pos={w.hero.pos.x+direction.x*28.f,
+               w.hero.pos.y-22.f+direction.y*28.f};
+    arrow.velocity={direction.x*(390.f+110.f*charge),
+                    direction.y*(390.f+110.f*charge)};
+    arrow.life=1.9f;
+    arrow.angle=std::atan2(direction.y,direction.x);
+    auto loadout=w.equipped;
+    loadout[0]=3;
+    arrow.damage=equipment::hitDamage(equipment::attack(loadout),
+                                      equipment::ENEMY_DEFENSE);
+    w.arrows.push_back(arrow);
+}
+void updateArrows(World& w,float dt){
+    for(auto it=w.arrows.begin();it!=w.arrows.end();){
+        it->pos.x+=it->velocity.x*dt;
+        it->pos.y+=it->velocity.y*dt;
+        it->life-=dt;
+        bool hit=false;
+        if(w.scene==Scene::OUTSKIRTS && w.story>=9){
+            for(auto& enemy:w.enemies){
+                if(enemy.hp<=0 || game::distanceSquared(it->pos,enemy.pos)>22.f*22.f)continue;
+                enemy.hp=game::damage(enemy.hp,it->damage);
+                enemy.damageNumber=it->damage;
+                enemy.floatDamage=.58f;
+                enemy.flash=.24f;
+                enemy.stagger=combat::ENEMY_STAGGER;
+                enemy.preparing=false;
+                enemy.windup=0.f;
+                enemy.attackTimer=std::max(enemy.attackTimer,.35f);
+                if(enemy.hp==0)++w.hero.kills;
+                hit=true;
+                break;
+            }
+        }
+        if(hit || it->life<=0.f || it->pos.x<-40.f || it->pos.x>WIDTH+40.f ||
+           it->pos.y<-40.f || it->pos.y>HEIGHT+40.f)
+            it=w.arrows.erase(it);
+        else ++it;
+    }
+    if(w.hero.kills>=8 && w.scene==Scene::OUTSKIRTS && w.story>=9)w.won=true;
+}
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
     w.time+=dt;
@@ -64,6 +134,8 @@ void update(World& w,const bool* keys,float dt){
     if(w.scene==Scene::VILLAGE && w.largeVillage)
         updateVillagerMotion(w.villagers,w.hero.pos,dt);
     w.hero.slashTimer=std::max(0.f,w.hero.slashTimer-dt);
+    if(w.hero.bowCharging)w.hero.bowChargeTimer=std::min(.55f,w.hero.bowChargeTimer+dt);
+    updateArrows(w,dt);
     w.hero.moving=false;
     w.hero.hurtTimer=std::max(0.f,w.hero.hurtTimer-dt);
     Vec2 input{static_cast<float>(int(keys[SDL_SCANCODE_D])-int(keys[SDL_SCANCODE_A])),
