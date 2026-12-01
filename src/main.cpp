@@ -269,6 +269,8 @@ int main(int argc,char** argv){
                     SDL_RenderRect(renderer,&boundary);
                 }
             }
+        }else if(world.scene==Scene::SANDBOX){
+            drawSandbox(renderer,world);
         }else if(world.scene==Scene::VILLAGE){
             if(world.largeVillage && art.village){
                 const Vec2 camera=village::camera(world.hero.pos);
@@ -344,12 +346,16 @@ int main(int argc,char** argv){
         // Footstep dust/grass lives in world coordinates, so scroll it with
         // the village camera rather than attaching it to the screen.
         const Vec2 stepCamera=(world.scene==Scene::VILLAGE && world.largeVillage)
-            ? village::camera(world.hero.pos):Vec2{0.f,0.f};
+            ? village::camera(world.hero.pos):
+            world.scene==Scene::SANDBOX?Vec2{world.hero.pos.x-WIDTH/2.f,world.hero.pos.y-HEIGHT/2.f}:Vec2{0.f,0.f};
         drawFootstepParticles(renderer,world.steps,stepCamera);
         Vec2 heroScreen=world.hero.pos;
         if(world.scene==Scene::VILLAGE && world.largeVillage){
             Vec2 camera=village::camera(world.hero.pos);
             heroScreen.x-=camera.x;heroScreen.y-=camera.y;
+        }else if(world.scene==Scene::SANDBOX){
+            heroScreen.x-=world.hero.pos.x-WIDTH/2.f;
+            heroScreen.y-=world.hero.pos.y-HEIGHT/2.f;
         }
         const int rigDirection=hero_anim::direction(world.hero.facing);
         const auto& rig=art.skeletalAtlases[size_t(rigDirection)];
