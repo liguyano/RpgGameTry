@@ -90,12 +90,16 @@ int main(int argc,char** argv){
                 else if(ev.wheel.y<0)
                     world.quickSelected=(world.quickSelected+1)%8;
             }
-            if(ev.type==SDL_EVENT_MOUSE_MOTION && world.shopMenu){
+            if(ev.type==SDL_EVENT_MOUSE_MOTION){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
-                const int hovered=shopItemAt(ev.motion.x,ev.motion.y);
-                if(hovered>=0 && hovered!=world.shopSelection){
-                    world.shopSelection=hovered;
-                    world.shopFeedback.clear();
+                world.inventoryMouseX=float(ev.motion.x);
+                world.inventoryMouseY=float(ev.motion.y);
+                if(world.shopMenu){
+                    const int hovered=shopItemAt(ev.motion.x,ev.motion.y);
+                    if(hovered>=0 && hovered!=world.shopSelection){
+                        world.shopSelection=hovered;
+                        world.shopFeedback.clear();
+                    }
                 }
             }
             if(ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN &&
@@ -118,6 +122,9 @@ int main(int argc,char** argv){
             if(ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN &&
                ev.button.button==SDL_BUTTON_LEFT){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
+                world.inventoryMouseX=float(ev.button.x);
+                world.inventoryMouseY=float(ev.button.y);
+                if(world.inventoryOpen)world.inventoryMouseHeld=true;
                 if(world.shopMenu)handleShopClick(world,ev.button.x,ev.button.y);
                 else if(world.inventoryOpen)clickInventory(world,ev.button.x,ev.button.y);
                 else if(!world.inventoryOpen && !world.shopMenu &&
@@ -139,7 +146,10 @@ int main(int argc,char** argv){
             if(ev.type==SDL_EVENT_MOUSE_BUTTON_UP &&
                ev.button.button==SDL_BUTTON_LEFT && world.inventoryOpen){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
+                world.inventoryMouseX=float(ev.button.x);
+                world.inventoryMouseY=float(ev.button.y);
                 finishInventoryDrag(world,ev.button.x,ev.button.y);
+                world.inventoryMouseHeld=false;
             }
             if(ev.type==SDL_EVENT_KEY_DOWN && ev.key.repeat==0){
                 if(world.won && world.scene==Scene::OUTSKIRTS &&
