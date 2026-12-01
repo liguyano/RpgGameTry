@@ -70,10 +70,26 @@ inline bool equip(std::array<int,24>& bag,std::array<int,6>& worn,int bagIndex){
     std::swap(bag[static_cast<size_t>(bagIndex)],worn[static_cast<size_t>(slot)]);
     return true;
 }
-inline bool addToBag(std::array<int,24>& bag,int id){
-    if(id<=0||id>=static_cast<int>(ITEMS.size()))return false;
-    for(size_t i=0;i<16 && i<bag.size();i++)
-        if(bag[i]==0){bag[i]=id;return true;}
+inline constexpr int STACK_LIMIT=99;
+inline constexpr bool stackable(int id){return id>0 && id<static_cast<int>(ITEMS.size()) && item(id).consumable;}
+inline bool addToBag(std::array<int,24>& bag,std::array<int,24>& counts,int id,int amount=1){
+    if(id<=0||id>=static_cast<int>(ITEMS.size())||amount<=0)return false;
+    if(stackable(id)){
+        for(size_t i=0;i<16;i++)if(bag[i]==id && counts[i]<STACK_LIMIT){
+            const int moved=std::min(amount,STACK_LIMIT-counts[i]);counts[i]+=moved;amount-=moved;
+            if(amount==0)return true;
+        }
+    }
+    for(size_t i=0;i<16;i++)if(bag[i]==0){
+        const int placed=stackable(id)?std::min(amount,STACK_LIMIT):1;
+        bag[i]=id;counts[i]=placed;amount-=placed;
+        if(amount==0)return true;
+        if(!stackable(id))return false;
+    }
     return false;
+}
+inline bool addToBag(std::array<int,24>& bag,int id){
+    std::array<int,24> counts{};for(size_t i=0;i<bag.size();++i)counts[i]=bag[i]?1:0;
+    return addToBag(bag,counts,id,1);
 }
 } // namespace equipment
