@@ -268,6 +268,33 @@ void drawCombatGoblin(SDL_Renderer* r,const ArtAssets& art,const Enemy& e){
                  int(e.pos.x)-7,int(e.pos.y)-92-rise,2,255,213,123);
     }
 }
+void drawBowCharge(SDL_Renderer* r,const ArtAssets& art,
+                    Vec2 hero,Vec2 facing,float charge){
+    if(!art.bowAtlas || charge<=0.f)return;
+    float width=0.f,height=0.f;
+    if(!SDL_GetTextureSize(art.bowAtlas,&width,&height) || width<4.f || height<2.f)return;
+    const float cellW=width/4.f,cellH=height/2.f;
+    const int frame=std::clamp(int((charge/.55f)*4.f),0,3);
+    const SDL_FRect src{float(frame)*cellW,0.f,cellW,cellH};
+    const float angle=std::atan2(facing.y,facing.x)*180.f/combat::PI;
+    const Vec2 center{hero.x+facing.x*27.f,hero.y-25.f+facing.y*27.f};
+    const SDL_FRect dst{center.x-31.f,center.y-31.f,62.f,62.f};
+    SDL_RenderTextureRotated(r,art.bowAtlas,&src,&dst,double(angle),nullptr,SDL_FLIP_NONE);
+}
+void drawArrowProjectiles(SDL_Renderer* r,const ArtAssets& art,
+                          const std::vector<ArrowProjectile>& arrows,Vec2 camera){
+    if(!art.bowAtlas)return;
+    float width=0.f,height=0.f;
+    if(!SDL_GetTextureSize(art.bowAtlas,&width,&height))return;
+    const SDL_FRect src{width*.365f,height*.715f,width*.275f,height*.155f};
+    for(const auto& arrow:arrows){
+        const float x=arrow.pos.x-camera.x,y=arrow.pos.y-camera.y;
+        const SDL_FRect dst{x-25.f,y-8.f,50.f,16.f};
+        SDL_RenderTextureRotated(r,art.bowAtlas,&src,&dst,
+                                 double(arrow.angle*180.f/combat::PI),
+                                 nullptr,SDL_FLIP_NONE);
+    }
+}
 // Render an animated sword sweep in the facing direction, after the hero.
 void drawSwordSwing(SDL_Renderer* r,const ArtAssets& art,
                     Vec2 hero,Vec2 facing,float remaining,int weaponId){
