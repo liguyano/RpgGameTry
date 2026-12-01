@@ -133,7 +133,7 @@ void updateArrows(World& w,float dt){
                 break;
             }
             it->pos=next;
-            if(w.scene==Scene::OUTSKIRTS && w.story>=9){
+            if(w.scene==Scene::OUTSKIRTS){
                 for(auto& enemy:w.enemies){
                     if(enemy.hp<=0 ||
                        game::distanceSquared(it->pos,enemy.pos)>24.f*24.f)continue;
@@ -155,7 +155,7 @@ void updateArrows(World& w,float dt){
         if(remove || hitEnemy)it=w.arrows.erase(it);
         else ++it;
     }
-    if(w.hero.kills>=8 && w.scene==Scene::OUTSKIRTS && w.story>=9)w.won=true;
+    if(w.hero.kills>=8 && w.scene==Scene::OUTSKIRTS && !w.enemies.empty())w.won=true;
 }
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
@@ -243,7 +243,7 @@ void update(World& w,const bool* keys,float dt){
             return;
         }
     }
-    if(w.story<9 || w.scene!=Scene::OUTSKIRTS)return;
+    if(w.scene!=Scene::OUTSKIRTS)return;
     // Each goblin has a persistent role/slot relative to the hero, so the
     // pack separates into a front threat, flankers and rear harassers.
     // Only a couple attack at once; others circle for an opening.
