@@ -136,6 +136,11 @@ int main(int argc,char** argv){
                     attack(world);
                 }
             }
+            if(ev.type==SDL_EVENT_MOUSE_BUTTON_UP &&
+               ev.button.button==SDL_BUTTON_LEFT && world.inventoryOpen){
+                SDL_ConvertEventToRenderCoordinates(renderer,&ev);
+                finishInventoryDrag(world,ev.button.x,ev.button.y);
+            }
             if(ev.type==SDL_EVENT_KEY_DOWN && ev.key.repeat==0){
                 if(world.won && world.scene==Scene::OUTSKIRTS &&
                    ev.key.key==SDLK_E){
