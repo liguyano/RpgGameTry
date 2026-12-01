@@ -59,9 +59,9 @@ void clickInventory(World& world,float x,float y){
            world.inventoryDragSource<16 &&
            world.bag[size_t(world.inventoryDragSource)]>0){
             assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
+            world.inventoryDragSource=-1;
         }else{
             world.quickSelected=slot;
-            world.inventoryDragSource=-1;
         }
         return;
     }
@@ -93,8 +93,10 @@ void finishInventoryDrag(World& world,float x,float y){
        x>=gridX&&x<gridX+8*step&&y>=gridY+2*step&&y<gridY+3*step){
         const int slot=std::clamp(int((x-gridX)/step),0,7);
         assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
+        world.inventoryDragSource=-1;
     }
-    world.inventoryDragSource=-1;
+    // If the mouse is released over the source/backpack, keep the selected
+    // source alive so the player can click a quickbar cell as a second step.
 }
 void atlasImage(SDL_Renderer* renderer,SDL_Texture* texture,
                 float sx,float sy,float sw,float sh,
@@ -218,7 +220,9 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
         uiBox(renderer,x,y,52.f,52.f);
         itemIcon(renderer,art,w.bag[size_t(i)],x+5.f,y+5.f,42.f);
         if(i==w.inventorySelection){
-            color(renderer,253,222,112);
+            color(renderer,(w.inventoryDragSource==i)?255:253,
+                             (w.inventoryDragSource==i)?170:222,
+                             (w.inventoryDragSource==i)?70:112);
             SDL_FRect chosen{x-2.f,y-2.f,56.f,56.f};
             SDL_RenderRect(renderer,&chosen);
         }
