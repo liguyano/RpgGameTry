@@ -25,6 +25,7 @@ void goOutskirts(World& w);
 void exitShop(World& w);
 void enterHome(World& w);
 void returnToVillage(World& w);
+void enterSandbox(World& w);
 
 void faceHeroToScreen(World& w,float screenX,float screenY){
     w.hero.mouseCursor={screenX,screenY};
