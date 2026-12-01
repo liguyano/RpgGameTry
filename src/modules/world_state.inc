@@ -154,6 +154,8 @@ struct World {
     int inventorySelection=0;
     int inventoryDragSource=-1;
     int inventoryDragQuickSource=-1;
+    bool inventoryMouseHeld=false;
+    float inventoryMouseX=0.f,inventoryMouseY=0.f;
     bool fatherSwordReceived=false; // father gives his old sword only once
     // A new adventurer owns ordinary food, not a collection of rare gear.
     std::array<int,24> bag{{15,16,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}};
