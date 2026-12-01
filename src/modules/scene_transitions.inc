@@ -41,12 +41,9 @@ enum class PurchaseResult {BOUGHT,NO_GOLD,BAG_FULL,INVALID};
 PurchaseResult buyShopItem(World& w,int slot){
     if(slot<0||slot>=int(SHOP_GOODS.size()))return PurchaseResult::INVALID;
     if(w.gold<SHOP_PRICES[size_t(slot)])return PurchaseResult::NO_GOLD;
-    for(int& bagItem:w.bag){
-        if(bagItem==0){
-            bagItem=SHOP_GOODS[size_t(slot)];
-            w.gold-=SHOP_PRICES[size_t(slot)];
-            return PurchaseResult::BOUGHT;
-        }
+    if(equipment::addToBag(w.bag,w.bagCount,SHOP_GOODS[size_t(slot)])){
+        w.gold-=SHOP_PRICES[size_t(slot)];
+        return PurchaseResult::BOUGHT;
     }
     return PurchaseResult::BAG_FULL;
 }
@@ -98,7 +95,7 @@ void interact(World& w){
        withinRange(w.hero.pos,w.family[1].position,72) &&
        !w.fatherSwordReceived){
         // Weapons now live in the backpack/quickbar, never in armor slots.
-        const bool received=equipment::addToBag(w.bag,17);
+        const bool received=equipment::addToBag(w.bag,w.bagCount,17);
         if(received){
             w.fatherSwordReceived=true;
             if(w.story==1)w.story=2;
