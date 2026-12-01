@@ -159,10 +159,6 @@ void updateArrows(World& w,float dt){
     }
     if(w.hero.kills>=8 && w.scene==Scene::OUTSKIRTS && !w.enemies.empty())w.won=true;
 }
-uint32_t sandboxNoise(int x,int y,uint32_t seed){
-    uint32_t n=uint32_t(x)*0x8da6b343U ^ uint32_t(y)*0xd8163841U ^ seed;
-    n^=n>>13;n*=0x85ebca6bU;n^=n>>16;n*=0xc2b2ae35U;return n^(n>>16);
-}
 SandboxChunk& ensureSandboxChunk(World& w,int cx,int cy){
     ChunkCoord key{cx,cy};
     auto it=w.sandboxChunks.find(key);
