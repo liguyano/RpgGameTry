@@ -17,7 +17,10 @@ void useInventoryItem(World& world,int index){
         else {world.bag[size_t(index)]=0;world.bagCount[size_t(index)]=0;}
     }else if(def.slot>0){
         // Armor, shield, helmet, boots and accessories remain equippable.
-        equipment::equip(world.bag,world.equipped,index);
+        const int old=world.equipped[size_t(def.slot)];
+        if(equipment::equip(world.bag,world.equipped,index)){
+            world.bagCount[size_t(index)]=old>0?1:0;
+        }
     } // Weapons are assigned to the quick bar instead of an equipment slot.
 }
 bool useQuickSlot(World& world,int slot){
@@ -25,11 +28,13 @@ bool useQuickSlot(World& world,int slot){
     world.quickSelected=slot;
     const int id=world.quickSlots[size_t(slot)];
     if(!id)return false;
-    for(int i=0;i<int(world.bag.size());i++){
-        if(world.bag[size_t(i)]==id){
-            if(itemView(id).consumable){useInventoryItem(world,i);return true;}
-            return false;
-        }
+    if(itemView(id).consumable){
+        const auto& def=itemView(id);
+        if(def.heal<=0 || world.hero.hp>=MAX_HEALTH)return false;
+        world.hero.hp=std::min(MAX_HEALTH,world.hero.hp+def.heal);
+        if(world.quickCount[size_t(slot)]>1)--world.quickCount[size_t(slot)];
+        else {world.quickSlots[size_t(slot)]=0;world.quickCount[size_t(slot)]=0;}
+        return true;
     }
     return false;
 }
