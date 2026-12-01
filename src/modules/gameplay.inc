@@ -111,6 +111,8 @@ bool arrowBlockedByWorld(const World& w,Vec2 p){
             return shop::collides(p,radius);
         case Scene::OUTSKIRTS:
             return east_map::blocked(p,radius);
+        case Scene::SANDBOX:
+            return false;
     }
     return true;
 }
