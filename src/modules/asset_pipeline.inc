@@ -814,6 +814,16 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.goblinAtlas=loadCombatAtlas(renderer,"goblin.png");
     result.swordAtlas=loadCombatAtlas(renderer,"sword_attack.png");
     result.bowAtlas=loadArt(renderer,"bow_arraw.png");
+    result.sandboxTileset=loadArt(renderer,"grass_dirt_stone_sand.png");
+    if(result.sandboxTileset){
+        SDL_SetTextureBlendMode(result.sandboxTileset,SDL_BLENDMODE_BLEND);
+        float tw=0.f,th=0.f;
+        SDL_GetTextureSize(result.sandboxTileset,&tw,&th);
+        std::cerr<<"Sandbox tileset loaded: grass_dirt_stone_sand.png "
+                 <<int(tw)<<"x"<<int(th)<<" (4x4 atlas)\\n";
+    }else{
+        std::cerr<<"Sandbox tileset NOT loaded: assets/grass_dirt_stone_sand.png\\n";
+    }
     if(!result.bowAtlas)std::cerr<<"bow_arraw.png missing; bow animation disabled\\n";
     result.tunicAtlas=loadTunicAtlas(renderer);
     result.shopBackground=loadArt(renderer,"shopback.png");
@@ -859,6 +869,7 @@ void destroyArtAssets(ArtAssets& art){
     if(art.goblinAtlas)SDL_DestroyTexture(art.goblinAtlas);
     if(art.swordAtlas)SDL_DestroyTexture(art.swordAtlas);
     if(art.bowAtlas)SDL_DestroyTexture(art.bowAtlas);
+    if(art.sandboxTileset)SDL_DestroyTexture(art.sandboxTileset);
     if(art.tunicAtlas)SDL_DestroyTexture(art.tunicAtlas);
     if(art.heroParts)SDL_DestroyTexture(art.heroParts);
     if(art.heroArmor)SDL_DestroyTexture(art.heroArmor);
