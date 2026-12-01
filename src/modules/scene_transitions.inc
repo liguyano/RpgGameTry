@@ -48,12 +48,24 @@ PurchaseResult buyShopItem(World& w,int slot){
     return PurchaseResult::BAG_FULL;
 }
 
+void spawnTestEnemies(World& w){
+    w.enemies={
+        {{740,319},equipment::ENEMY_HEALTH,0,0},{{600,291},equipment::ENEMY_HEALTH,0,1},
+        {{750,450},equipment::ENEMY_HEALTH,0,2},{{705,500},equipment::ENEMY_HEALTH,0,3},
+        {{645,420},equipment::ENEMY_HEALTH,0,4},{{860,390},equipment::ENEMY_HEALTH,0,5},
+        {{867,475},equipment::ENEMY_HEALTH,0,6},{{550,510},equipment::ENEMY_HEALTH,0,7}
+    };
+}
 void goOutskirts(World& w){
     w.scene=Scene::OUTSKIRTS;
+    w.story=std::max(w.story,9);
     w.hero.pos=east_map::ENTRY;
     w.hero.facing={1.f,0.f};
     w.hero.moving=false;
     w.dialogue.clear();
+    w.won=false;
+    w.lost=false;
+    spawnTestEnemies(w);
 }
 void returnToVillage(World& w){
     w.scene=Scene::VILLAGE;
@@ -67,12 +79,7 @@ void beginBattle(World& w){
     w.story=9;
     w.hero.hp=100;
     w.hero.pos={430,450};
-    w.enemies={
-        {{740,319},equipment::ENEMY_HEALTH,0,0},{{600,291},equipment::ENEMY_HEALTH,0,1},
-        {{750,450},equipment::ENEMY_HEALTH,0,2},{{705,500},equipment::ENEMY_HEALTH,0,3},
-        {{645,420},equipment::ENEMY_HEALTH,0,4},{{860,390},equipment::ENEMY_HEALTH,0,5},
-        {{867,475},equipment::ENEMY_HEALTH,0,6},{{550,510},equipment::ENEMY_HEALTH,0,7}
-    };
+    spawnTestEnemies(w);
     showDialogue(w,"HERO","GOBLINS! I HAVE TO PROTECT\nTHE ROAD TO ASHVALE!");
 }
 void interact(World& w){
@@ -127,9 +134,11 @@ void interact(World& w){
         w.story=std::max(w.story,8);
         goOutskirts(w);return;
     }
-    if(w.story==8 && w.scene==Scene::OUTSKIRTS &&
-       withinRange(w.hero.pos,east_map::CAMP_TRIGGER,90)){
-        beginBattle(w);return;
+    // Enemies now spawn as soon as the player enters the outskirts.
+    // Keep the camp interaction for story flavor only; it no longer gates combat.
+    if(w.story<9 && w.scene==Scene::OUTSKIRTS){
+        w.story=9;
+        if(w.enemies.empty())spawnTestEnemies(w);
     }
     if(w.scene==Scene::HOME) {
         for(int i=0;i<3;i++)if(withinRange(w.hero.pos,w.family[size_t(i)].position,72)){
