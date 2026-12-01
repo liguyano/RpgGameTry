@@ -29,7 +29,15 @@ struct Player {
     bool moving=false;
     float animationTime=0.f;
 };
-enum class Scene { HOME, VILLAGE, SHOP, OUTSKIRTS };
+enum class Scene { HOME, VILLAGE, SHOP, OUTSKIRTS, SANDBOX };
+inline constexpr int SANDBOX_TILE=32;
+inline constexpr int SANDBOX_CHUNK_TILES=32;
+inline constexpr float SANDBOX_CHUNK_SIZE=float(SANDBOX_TILE*SANDBOX_CHUNK_TILES);
+struct SandboxChunk { std::array<uint8_t,SANDBOX_CHUNK_TILES*SANDBOX_CHUNK_TILES> tiles{}; };
+struct ChunkCoord { int x=0,y=0; bool operator==(const ChunkCoord& o)const{return x==o.x&&y==o.y;} };
+struct ChunkCoordHash { size_t operator()(const ChunkCoord& c)const noexcept{
+    return (uint64_t(uint32_t(c.x))*0x9e3779b185ebca87ULL)^uint32_t(c.y);
+} };
 struct ArrowProjectile {
     Vec2 pos{};
     Vec2 velocity{};
@@ -150,6 +158,9 @@ void updateVillagerMotion(std::array<VillagerMotion,VILLAGER_COUNT>& npcs,Vec2 h
 
 struct World {
     Scene scene=Scene::HOME;
+    uint32_t sandboxSeed=0x51A7B00FU;
+    std::unordered_map<ChunkCoord,SandboxChunk,ChunkCoordHash> sandboxChunks;
+    Vec2 sandboxCamera{};
     int story=0;
     std::string dialogue;
     std::string speaker;
