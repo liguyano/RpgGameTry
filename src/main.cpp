@@ -336,6 +336,9 @@ int main(int argc,char** argv){
             }
 
         }
+        // Keep the equipped weapon visible in the hero's hand, even while idle.
+        drawHeldWeapon(renderer,art,heroScreen,world.hero.facing,
+                       world.equipped[0],world.hero.slashTimer);
         if(world.scene==Scene::OUTSKIRTS && world.story>=9)
             drawSwordSwing(renderer,art,heroScreen,
                            world.hero.facing,world.hero.slashTimer,world.equipped[0]);
