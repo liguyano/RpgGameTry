@@ -252,22 +252,22 @@ void update(World& w,const bool* keys,float dt){
             return;
         }
         if(w.scene==Scene::VILLAGE){
-            if(w.largeVillage && dir.x>0.3f && w.hero.pos.x>=village::WORLD_W-34.f){
-                w.scene=Scene::SANDBOX;
-                w.hero.pos={32.f,w.hero.pos.y-village::WORLD_H*.5f};
-                w.enemies.clear();w.arrows.clear();updateSandboxCamera(w);
-                return;
-            }
             const Vec2 door=w.largeVillage?village::pos(405.f,362.f):Vec2{400.f,275.f};
             if(dir.y<-.30f && withinRange(w.hero.pos,door,44.f)){
                 enterHome(w);
                 return;
             }
-            // Cross the east / mill bridge before the outskirts transition.
+            // The village's eastern bridge/exit now leads directly into the
+            // endless block world instead of the old fixed combat clearing.
             const Vec2 exit=w.largeVillage?village::pos(1395.f,751.f):Vec2{832.f,345.f};
-            if(dir.x>0.3f && withinRange(w.hero.pos,exit,51.f)){
-                w.story=std::max(w.story,8);
-                goOutskirts(w);
+            if(dir.x>0.3f && withinRange(w.hero.pos,exit,70.f)){
+                enterSandbox(w);
+                return;
+            }
+            // Also allow leaving from the far-right edge of the expanded map.
+            if(w.largeVillage && dir.x>0.3f &&
+               w.hero.pos.x>=village::WORLD_W-48.f){
+                enterSandbox(w);
                 return;
             }
         }
