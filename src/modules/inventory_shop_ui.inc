@@ -14,9 +14,7 @@ void useInventoryItem(World& world,int index){
         if(def.heal==0 || world.hero.hp>=MAX_HEALTH)return;
         world.hero.hp=std::min(MAX_HEALTH,world.hero.hp+def.heal);
         world.bag[size_t(index)]=0;
-    }else if(def.slot>=0){
-        equipment::equip(world.bag,world.equipped,index);
-    }
+    } // Non-consumables stay in the backpack until assigned to a quick slot.
 }
 bool useQuickSlot(World& world,int slot){
     if(slot<0||slot>=int(world.quickSlots.size()))return false;
