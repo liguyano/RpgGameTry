@@ -43,36 +43,60 @@ void assignInventoryToQuickSlot(World& world,int slot,int sourceIndex){
         world.inventorySelection=sourceIndex;
     }
 }
+void swapBagCells(World& world,int a,int b){
+    if(a<0||a>=16||b<0||b>=16||a==b)return;
+    std::swap(world.bag[size_t(a)],world.bag[size_t(b)]);
+    world.inventorySelection=b;
+}
+void swapQuickSlots(World& world,int a,int b){
+    if(a<0||a>=8||b<0||b>=8||a==b)return;
+    std::swap(world.quickSlots[size_t(a)],world.quickSlots[size_t(b)]);
+    world.quickSelected=b;
+}
+void moveQuickToBag(World& world,int quick,int bag){
+    if(quick<0||quick>=8||bag<0||bag>=16)return;
+    std::swap(world.quickSlots[size_t(quick)],world.bag[size_t(bag)]);
+    world.inventorySelection=bag;
+    world.quickSelected=quick;
+}
+void moveBagToQuick(World& world,int bag,int quick){
+    if(bag<0||bag>=16||quick<0||quick>=8)return;
+    std::swap(world.bag[size_t(bag)],world.quickSlots[size_t(quick)]);
+    world.inventorySelection=bag;
+    world.quickSelected=quick;
+}
 void clickInventory(World& world,float x,float y){
     constexpr float gridX=80.f,gridY=230.f,step=58.f;
-    // First two rows are the backpack (16 cells).
+    // Backpack rows: clicking a second cell swaps the two items.
     if(x>=gridX&&x<gridX+8*step&&y>=gridY&&y<gridY+2*step){
         const int col=int((x-gridX)/step),row=int((y-gridY)/step);
         const int cell=row*8+col;
-        // If a quickbar item was selected, move it back into this empty
-        // backpack cell (click-click mode).
         if(world.inventoryDragQuickSource>=0){
-            if(world.bag[size_t(cell)]==0){
-                world.bag[size_t(cell)]=world.quickSlots[size_t(world.inventoryDragQuickSource)];
-                world.quickSlots[size_t(world.inventoryDragQuickSource)]=0;
-            }
+            moveQuickToBag(world,world.inventoryDragQuickSource,cell);
             world.inventoryDragQuickSource=-1;
             world.inventoryDragSource=-1;
+        }else if(world.inventoryDragSource>=0 &&
+                 world.inventoryDragSource<16 &&
+                 world.inventoryDragSource!=cell){
+            swapBagCells(world,world.inventoryDragSource,cell);
+            world.inventoryDragSource=-1;
+        }else{
             world.inventorySelection=cell;
-            return;
+            world.inventoryDragSource=cell;
+            world.inventoryDragQuickSource=-1;
         }
-        world.inventorySelection=cell;
-        world.inventoryDragSource=cell;
         return;
     }
-    // The third row is the quickbar itself (no duplicate quickbar below).
+    // Bottom row is the quickbar. Clicking a second quick slot swaps items.
     if(x>=gridX&&x<gridX+8*step&&y>=gridY+2*step&&y<gridY+3*step){
         const int slot=std::clamp(int((x-gridX)/step),0,7);
-        if(world.inventoryDragSource>=0 &&
-           world.inventoryDragSource<16 &&
-           world.bag[size_t(world.inventoryDragSource)]>0){
-            assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
+        if(world.inventoryDragSource>=0 && world.inventoryDragSource<16){
+            moveBagToQuick(world,world.inventoryDragSource,slot);
             world.inventoryDragSource=-1;
+            world.inventoryDragQuickSource=-1;
+        }else if(world.inventoryDragQuickSource>=0 &&
+                 world.inventoryDragQuickSource!=slot){
+            swapQuickSlots(world,world.inventoryDragQuickSource,slot);
             world.inventoryDragQuickSource=-1;
         }else{
             world.quickSelected=slot;
@@ -104,31 +128,32 @@ void clickInventory(World& world,float x,float y){
 }
 void finishInventoryDrag(World& world,float x,float y){
     constexpr float gridX=80.f,gridY=230.f,step=58.f;
-    // Backpack -> quickbar.
-    if(world.inventoryDragSource>=0 && world.inventoryDragSource<16 &&
-       x>=gridX&&x<gridX+8*step&&y>=gridY+2*step&&y<gridY+3*step){
-        const int slot=std::clamp(int((x-gridX)/step),0,7);
-        assignInventoryToQuickSlot(world,slot,world.inventoryDragSource);
-        world.inventoryDragSource=-1;
-        world.inventoryDragQuickSource=-1;
-        return;
-    }
-    // Quickbar -> empty backpack cell.
-    if(world.inventoryDragQuickSource>=0 &&
-       x>=gridX&&x<gridX+8*step&&y>=gridY&&y<gridY+2*step){
-        const int col=std::clamp(int((x-gridX)/step),0,7);
-        const int row=std::clamp(int((y-gridY)/step),0,1);
-        const int cell=row*8+col;
-        const int slot=world.inventoryDragQuickSource;
-        if(world.bag[size_t(cell)]==0 && world.quickSlots[size_t(slot)]>0){
-            world.bag[size_t(cell)]=world.quickSlots[size_t(slot)];
-            world.quickSlots[size_t(slot)]=0;
-            world.inventorySelection=cell;
+    const bool inGrid=x>=gridX&&x<gridX+8*step;
+    if(!inGrid)return;
+    if(world.inventoryDragSource>=0 && world.inventoryDragSource<16){
+        if(y>=gridY&&y<gridY+2*step){
+            const int col=std::clamp(int((x-gridX)/step),0,7);
+            const int row=std::clamp(int((y-gridY)/step),0,1);
+            swapBagCells(world,world.inventoryDragSource,row*8+col);
+            world.inventoryDragSource=-1;
+        }else if(y>=gridY+2*step&&y<gridY+3*step){
+            const int slot=std::clamp(int((x-gridX)/step),0,7);
+            moveBagToQuick(world,world.inventoryDragSource,slot);
+            world.inventoryDragSource=-1;
         }
-        world.inventoryDragQuickSource=-1;
-        return;
+    }else if(world.inventoryDragQuickSource>=0){
+        const int slot=world.inventoryDragQuickSource;
+        if(y>=gridY&&y<gridY+2*step){
+            const int col=std::clamp(int((x-gridX)/step),0,7);
+            const int row=std::clamp(int((y-gridY)/step),0,1);
+            moveQuickToBag(world,slot,row*8+col);
+            world.inventoryDragQuickSource=-1;
+        }else if(y>=gridY+2*step&&y<gridY+3*step){
+            const int target=std::clamp(int((x-gridX)/step),0,7);
+            swapQuickSlots(world,slot,target);
+            world.inventoryDragQuickSource=-1;
+        }
     }
-    // Keep source active for the click-backpack-cell alternative.
 }
 void atlasImage(SDL_Renderer* renderer,SDL_Texture* texture,
                 float sx,float sy,float sw,float sh,
