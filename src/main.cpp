@@ -137,7 +137,7 @@ int main(int argc,char** argv){
                     world.quickSelected=std::clamp(int((ev.button.x-281.f)/50.f),0,7);
                 }
                 else if(world.dialogue.empty() && !world.shopMenu){
-                    if(world.scene==Scene::SANDBOX &&
+                    if((world.scene==Scene::SANDBOX || world.scene==Scene::VILLAGE) &&
                        world.quickSlots[size_t(world.quickSelected)]==2){
                         beginAxeChop(world,float(ev.button.x),float(ev.button.y));
                     }else{
@@ -431,7 +431,8 @@ int main(int argc,char** argv){
         if(world.inventoryOpen)drawInventory(renderer,world,art);
         else if(world.shopMenu)drawShopMenu(renderer,world,art);
         else if(world.dialogue.empty())drawQuickbar(renderer,world,art);
-        if(world.scene==Scene::SANDBOX && world.quickSlots[size_t(world.quickSelected)]==2){
+        if((world.scene==Scene::SANDBOX || world.scene==Scene::VILLAGE) &&
+           world.quickSlots[size_t(world.quickSelected)]==2){
             drawAxeChargeHud(renderer,world);
             if(world.sandboxActionMessageTimer>0.f)
                 fillText(renderer,world.sandboxActionMessage,350,466,2,246,224,174);
