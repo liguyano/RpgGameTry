@@ -97,7 +97,7 @@ void releaseAxeChop(World& w){
 void attack(World& w){
     // In the sandbox, the axe is controlled only by click-and-hold on a tree.
     // Never fall through to the generic sword slash (including Space key).
-    if(w.scene==Scene::SANDBOX && w.quickSlots[size_t(w.quickSelected)]==2)return;
+    if(w.quickSlots[size_t(w.quickSelected)]==2)return;
     if(!w.dialogue.empty() || w.inventoryOpen || w.shopMenu ||
        w.won || w.lost)return;
     const int activeItem=w.quickSlots[size_t(w.quickSelected)];
