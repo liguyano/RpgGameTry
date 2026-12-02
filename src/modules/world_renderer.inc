@@ -230,8 +230,16 @@ void drawAxeSwing(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 heroS
     const double angle=double(std::atan2(direction.y,direction.x)*180.f/3.14159265358979323846);
     SDL_RenderTextureRotated(r,art.axeSwing,&src,&dst,angle,nullptr,SDL_FLIP_NONE);
 }
+void drawWoodDrops(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 camera){
+    if(!art.wood)return;
+    for(const auto& drop:w.woodDrops){
+        const SDL_FRect dst{drop.pos.x-camera.x-13.f,drop.pos.y-camera.y-13.f,26.f,26.f};
+        SDL_RenderTexture(r,art.wood,nullptr,&dst);
+        if(drop.amount>1)
+            fillText(r,std::to_string(drop.amount),int(dst.x+17.f),int(dst.y-5.f),1,255,244,204);
+    }
+}
 void drawAxeChargeHud(SDL_Renderer* r,const World& w){
-    if(!w.axeHoldActive)return;
     constexpr float width=180.f,height=9.f,x=390.f,y=492.f;
     fillText(r,"CHOP CHARGE  "+std::to_string(std::min(3,int(w.axeChargeTimer)))+"/3s",
              int(x),int(y-22.f),2,246,224,174);
