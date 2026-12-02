@@ -165,16 +165,24 @@ SandboxChunk& ensureSandboxChunk(World& w,int cx,int cy){
     auto it=w.sandboxChunks.find(key);
     if(it!=w.sandboxChunks.end())return it->second;
     SandboxChunk chunk;
+    auto rawTerrain=[&](int wx,int wy)->uint8_t{
+        const uint32_t broad=sandboxNoise(wx/12,wy/12,w.sandboxSeed^0xA53U)%100U;
+        if(broad<19U)return 1;       // dirt
+        if(broad>=19U&&broad<29U)return 2; // sand
+        return 0;                   // grass
+    };
     for(int y=0;y<SANDBOX_CHUNK_TILES;y++)for(int x=0;x<SANDBOX_CHUNK_TILES;x++){
         const int wx=cx*SANDBOX_CHUNK_TILES+x,wy=cy*SANDBOX_CHUNK_TILES+y;
-        const uint32_t n=sandboxNoise(wx,wy,w.sandboxSeed);
-        // Mostly grass, with broad deterministic patches of dirt, stone and sand.
-        const uint32_t broad=sandboxNoise(wx/9,wy/9,w.sandboxSeed^0xA53U)%100U;
+        // 3x3 weighted vote softens noisy one-cell speckles while retaining
+        // irregular, connected patches. All samples are deterministic across chunks.
+        int votes[3]={0,0,0};
+        for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
+            const uint8_t t=rawTerrain(wx+ox,wy+oy);
+            votes[t]+=(ox==0&&oy==0)?3:1;
+        }
         uint8_t tile=0;
-        if(broad<13U)tile=1;
-        else if(broad>=13U&&broad<20U)tile=2;
-        else if(broad>=20U&&broad<28U)tile=3;
-        if(n%29U==0U)tile=uint8_t((tile+1U+(n%3U))%4U);
+        if(votes[1]>votes[tile])tile=1;
+        if(votes[2]>votes[tile])tile=2;
         chunk.tiles[size_t(y*SANDBOX_CHUNK_TILES+x)]=tile;
     }
     return w.sandboxChunks.emplace(key,std::move(chunk)).first->second;
