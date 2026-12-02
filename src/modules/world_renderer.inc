@@ -438,6 +438,8 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
                     // Bound GPU memory while retaining nearby chunks.
                     while(cache.size()>16){
                         auto it=cache.begin();
+                        if(it->first==key)++it;
+                        if(it==cache.end())break;
                         if(it->second)SDL_DestroyTexture(it->second);
                         cache.erase(it);
                     }
