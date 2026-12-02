@@ -198,17 +198,35 @@ void drawAxeSwing(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 heroS
     if(!art.axeSwing || !w.axeHoldActive)return;
     float textureW=0.f,textureH=0.f;
     if(!SDL_GetTextureSize(art.axeSwing,&textureW,&textureH)||textureW<=0.f||textureH<=0.f)return;
-    // Progress through all six poses over the three-second hold, then
-    // clamp to the final pose until the mouse button is released.
+
+    // aex_wave.png is a single-row 6-column sprite sheet. Select exactly
+    // one integer grid cell per frame, then trim that cell's transparent
+    // margins using the measured alpha bounds of the supplied sprite sheet.
     constexpr int frames=6;
-    const float frameW=textureW/float(frames);
-    const float cropTop=185.f,cropHeight=510.f;
+    constexpr int cropX[frames]={11,0,0,0,0,0};
+    constexpr int cropY[frames]={102,116,28,55,120,100};
+    constexpr int cropW[frames]={285,295,296,296,295,296};
+    constexpr int cropH[frames]={745,749,791,760,743,755};
+    const int sheetW=int(std::lround(textureW));
+    const int sheetH=int(std::lround(textureH));
+    const int cellLeft[frames]={0,296,591,887,1183,1478};
+    const int cellRight[frames]={296,591,887,1183,1478,1774};
     const float progress=std::clamp(w.axeChargeTimer/3.f,0.f,1.f);
     const int frame=std::clamp(int(progress*float(frames)),0,frames-1);
+    const float sx=float(cellLeft[frame]+cropX[frame]);
+    const float sy=float(cropY[frame]);
+    const float sw=float(std::min(cropW[frame],cellRight[frame]-cellLeft[frame]-cropX[frame]));
+    const float sh=float(std::min(cropH[frame],sheetH-cropY[frame]));
+    const SDL_FRect src{sx,sy,sw,sh};
+
+    // Keep the original axe proportions and place its handle close to the
+    // hero's hand. Each animation frame is drawn separately, never as a strip.
+    constexpr float drawH=126.f;
+    const float drawW=drawH*(sw/sh);
     const Vec2 direction=normalized(w.hero.facing);
-    const SDL_FRect src{frameW*float(frame),cropTop,frameW,cropHeight};
-    const SDL_FRect dst{heroScreen.x+direction.x*25.f-54.f,
-                        heroScreen.y-82.f+direction.y*25.f,108.f,145.f};
+    const SDL_FRect dst{heroScreen.x+direction.x*24.f-drawW*.5f,
+                        heroScreen.y-78.f+direction.y*20.f,
+                        drawW,drawH};
     const double angle=double(std::atan2(direction.y,direction.x)*180.f/3.14159265358979323846);
     SDL_RenderTextureRotated(r,art.axeSwing,&src,&dst,angle,nullptr,SDL_FLIP_NONE);
 }
