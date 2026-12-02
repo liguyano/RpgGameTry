@@ -181,13 +181,23 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
         if(shaking){
             const int frame=std::clamp(int((1.f-state->shakeTimer)*8.f),0,7);
-            // Each shake frame occupies one equal-width cell. Render the full
-            // cell into the exact same destination as the static tree so the
-            // grass/roots baseline stays locked to the ground.
+            // oak_tree_shake.png is 1774x887 with eight horizontal cells.
+            // The tree artwork sits in a narrow horizontal band; cropping the
+            // transparent top/bottom before scaling prevents the flattened look.
             const float left=std::floor(float(frame)*shakeW/8.f);
             const float right=std::floor(float(frame+1)*shakeW/8.f);
-            const SDL_FRect src{left,0.f,right-left,shakeH};
-            SDL_RenderTexture(r,art.oakTreeShake,&src,&dst);
+            constexpr float cropTop=292.f;
+            constexpr float cropHeight=270.f;
+            const SDL_FRect src{left,cropTop,right-left,
+                                std::min(cropHeight,shakeH-cropTop)};
+            // Keep the shake sprite's feet on the same ground baseline as
+            // oak_tree.png. Use a square destination to preserve its natural
+            // tree proportions rather than stretching the full 887px cell.
+            const float shakeSize=150.f;
+            const SDL_FRect shakeDst{base.x-shakeSize*.5f-camX+swayX,
+                                     base.y-shakeSize-camY,
+                                     shakeSize,shakeSize};
+            SDL_RenderTexture(r,art.oakTreeShake,&src,&shakeDst);
         }else{
             SDL_RenderTexture(r,art.oakTree,nullptr,&dst);
         }
