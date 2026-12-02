@@ -232,7 +232,9 @@ struct ArtAssets {
     SDL_Texture* goblinAtlas=nullptr;
     SDL_Texture* swordAtlas=nullptr;
     SDL_Texture* bowAtlas=nullptr;
-    SDL_Texture* sandboxTileset=nullptr;
+    SDL_Texture* sandboxTileset=nullptr; // legacy atlas; no longer used for grass/dirt
+    SDL_Texture* sandboxGrass=nullptr;
+    SDL_Texture* sandboxDirt=nullptr;
     SDL_Texture* tunicAtlas=nullptr;
     SDL_Texture* heroParts=nullptr;
     SDL_Texture* heroArmor=nullptr;
