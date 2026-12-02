@@ -139,13 +139,8 @@ void drawHouse(SDL_Renderer* r,int x,int y,int w,int h,bool tavern){
         fillText(r,"INN",x+w/2-12,y+27,2,242,212,132);
     }
 }
-void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
-    (void)art; // Sandbox ground is now fully procedural; no ground PNGs are sampled.
-    const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
-    const int minX=int(std::floor(camX/SANDBOX_TILE))-1;
-    const int minY=int(std::floor(camY/SANDBOX_TILE))-1;
-    const int maxX=minX+WIDTH/SANDBOX_TILE+3;
-    const int maxY=minY+HEIGHT/SANDBOX_TILE+3;
+void renderSandboxChunk(SDL_Renderer* r,World& w,int chunkX,int chunkY){
+    // Render in stable chunk-local coordinates so the result can be cached.
 
     auto smooth=[](float t){return t*t*(3.f-2.f*t);};
     auto valueNoise=[&](float gx,float gy,uint32_t salt)->float{
@@ -160,10 +155,14 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
         return top+(bot-top)*fy;
     };
 
+    const int minX=chunkX*SANDBOX_CHUNK_TILES;
+    const int minY=chunkY*SANDBOX_CHUNK_TILES;
+    const int maxX=minX+SANDBOX_CHUNK_TILES-1;
+    const int maxY=minY+SANDBOX_CHUNK_TILES-1;
     for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
         const uint8_t type=sandboxTileAt(w,tx,ty);
-        const int px=int(std::floor(tx*SANDBOX_TILE-camX));
-        const int py=int(std::floor(ty*SANDBOX_TILE-camY));
+        const int px=(tx-minX)*SANDBOX_TILE;
+        const int py=(ty-minY)*SANDBOX_TILE;
 
         // Paint each terrain from colour fields and deterministic noise.
         // 8px patches keep the look pixel-art-like without loading any PNG.
@@ -402,6 +401,64 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
         }
     }
 }
+void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
+    (void)art;
+    // Cache completed 1024x1024 ground chunks as renderer target textures.
+    // Terrain noise, edge blending, grass details and cobbles are generated once
+    // per (seed, chunk coordinate), then only one texture is copied per chunk/frame.
+    static std::unordered_map<uint64_t,SDL_Texture*> cache;
+    auto cacheKey=[&](int cx,int cy){
+        uint64_t h=uint64_t(w.sandboxSeed)*0x9e3779b185ebca87ULL;
+        h^=uint64_t(uint32_t(cx))*0xc2b2ae3d27d4eb4fULL;
+        h^=uint64_t(uint32_t(cy))*0x165667b19e3779f9ULL;
+        h^=h>>29; return h;
+    };
+    const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
+    const int minX=int(std::floor(camX/SANDBOX_CHUNK_SIZE));
+    const int minY=int(std::floor(camY/SANDBOX_CHUNK_SIZE));
+    const int maxX=int(std::floor((camX+WIDTH)/SANDBOX_CHUNK_SIZE));
+    const int maxY=int(std::floor((camY+HEIGHT)/SANDBOX_CHUNK_SIZE));
+    for(int cy=minY;cy<=maxY;cy++)for(int cx=minX;cx<=maxX;cx++){
+        const uint64_t key=cacheKey(cx,cy);
+        SDL_Texture* texture=nullptr;
+        auto found=cache.find(key);
+        if(found!=cache.end()) texture=found->second;
+        if(!texture){
+            texture=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGBA8888,
+                                      SDL_TEXTUREACCESS_TARGET,
+                                      int(SANDBOX_CHUNK_SIZE),int(SANDBOX_CHUNK_SIZE));
+            if(texture){
+                SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_NONE);
+                if(SDL_SetRenderTarget(r,texture)){
+                    SDL_SetRenderDrawColor(r,0,0,0,255);
+                    SDL_RenderClear(r);
+                    renderSandboxChunk(r,w,cx,cy);
+                    SDL_SetRenderTarget(r,nullptr);
+                    cache.emplace(key,texture);
+                    // Bound GPU memory while retaining nearby chunks.
+                    while(cache.size()>16){
+                        auto it=cache.begin();
+                        if(it->second)SDL_DestroyTexture(it->second);
+                        cache.erase(it);
+                    }
+                }else{
+                    SDL_DestroyTexture(texture);
+                    texture=nullptr;
+                }
+            }
+        }
+        const float dx=float(cx*SANDBOX_CHUNK_SIZE-camX);
+        const float dy=float(cy*SANDBOX_CHUNK_SIZE-camY);
+        if(texture){
+            SDL_FRect dst{dx,dy,SANDBOX_CHUNK_SIZE,SANDBOX_CHUNK_SIZE};
+            SDL_RenderTexture(r,texture,nullptr,&dst);
+        }else{
+            // Fallback for renderers without target-texture support.
+            renderSandboxChunk(r,w,cx,cy);
+        }
+    }
+}
+
 void drawMap(SDL_Renderer* r,float time){
     rect(r,0,0,WIDTH,HEIGHT,55,102,67);
     for(int y=0;y<ROWS;y++)for(int x=0;x<COLS;x++){
