@@ -607,10 +607,11 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
             renderSandboxChunk(r,w,cx,cy,int(std::floor(dx)),int(std::floor(dy)));
         }
     }
+    drawSandboxGrassTufts(r,w,art);
 }
 
 void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art){
-    if(!art.grassTuft)return;
+    if(art.grassTufts.empty())return;
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
     const int minX=int(std::floor(camX/float(SANDBOX_TILE)))-1;
     const int minY=int(std::floor(camY/float(SANDBOX_TILE)))-1;
@@ -620,15 +621,19 @@ void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art){
         if(sandboxTileAt(const_cast<World&>(w),tx,ty)!=0)continue;
         const uint32_t h=sandboxNoise(tx,ty,w.sandboxSeed^0x6A455U);
         if(h%100U>=27U)continue;
-        const float size=19.f+float((h>>24)%8U);
-        const float aspect=0.88f;
-        const float px=float(tx*SANDBOX_TILE+4+int((h>>8)%24U))-camX-size*.5f;
-        const float py=float(ty*SANDBOX_TILE+5+int((h>>16)%22U))-camY-size*aspect;
-        const SDL_FRect dst{px,py,size,size*aspect};
+        const size_t variant=size_t((h>>8)%uint32_t(art.grassTufts.size()));
+        SDL_Texture* texture=art.grassTufts[variant];
+        if(!texture)continue;
+        float sourceW=0.f,sourceH=0.f;
+        if(!SDL_GetTextureSize(texture,&sourceW,&sourceH)||sourceW<=0.f||sourceH<=0.f)continue;
+        const float drawH=17.f+float((h>>16)%12U);
+        const float drawW=drawH*(sourceW/sourceH);
+        const float worldX=float(tx*SANDBOX_TILE+5+int((h>>20)%22U));
+        const float worldY=float(ty*SANDBOX_TILE+7+int((h>>25)%18U));
+        const SDL_FRect dst{worldX-camX-drawW*.5f,worldY-camY-drawH,drawW,drawH};
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
-        SDL_RenderTexture(r,art.grassTuft,nullptr,&dst);
+        SDL_RenderTexture(r,texture,nullptr,&dst);
     }
-    drawSandboxGrassTufts(r,w,art);
 }
 void drawMap(SDL_Renderer* r,float time){
     rect(r,0,0,WIDTH,HEIGHT,55,102,67);
