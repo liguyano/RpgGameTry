@@ -182,16 +182,19 @@ SandboxChunk& ensureSandboxChunk(World& w,int cx,int cy){
         // evaluating the material field. Offsets are sampled in world space,
         // so neighbouring chunks produce exactly matching border values.
         const float x=float(wx),y=float(wy);
-        const float warpX=valueNoise(x/10.f+47.f,y/10.f-29.f)-.5f;
-        const float warpY=valueNoise(x/10.f-61.f,y/10.f+37.f)-.5f;
-        const float warpedX=x+warpX*4.4f; // about +/-2.2 tiles
-        const float warpedY=y+warpY*4.4f;
-        // Multi-scale noise: broad masses define biomes, medium noise bends
-        // coastlines, and a restrained fine layer adds small edge scallops.
-        const float broad=valueNoise(warpedX/15.f,warpedY/15.f);
-        const float detail=valueNoise(warpedX/5.5f+31.f,warpedY/5.5f-17.f);
-        const float fine=valueNoise(warpedX/2.8f-13.f,warpedY/2.8f+23.f);
-        return broad*.64f+detail*.27f+fine*.09f;
+        // Stronger, multi-frequency domain warp. The previous +/-2.2 tile
+        // displacement was too subtle at a 16px grid, so this test allows
+        // contours to drift by up to roughly 4.5 tiles in both axes.
+        const float warpX=valueNoise(x/7.5f+47.f,y/7.5f-29.f)-.5f;
+        const float warpY=valueNoise(x/7.5f-61.f,y/7.5f+37.f)-.5f;
+        const float warpedX=x+warpX*9.f;
+        const float warpedY=y+warpY*9.f;
+        // Stronger medium/fine components create visible bays, lobes and
+        // smaller edge scallops instead of broad, almost-rectangular blobs.
+        const float broad=valueNoise(warpedX/17.f,warpedY/17.f);
+        const float detail=valueNoise(warpedX/6.5f+31.f,warpedY/6.5f-17.f);
+        const float fine=valueNoise(warpedX/3.0f-13.f,warpedY/3.0f+23.f);
+        return broad*.55f+detail*.31f+fine*.14f;
     };
     auto rawTerrain=[&](int wx,int wy)->uint8_t{
         const float v=terrainField(wx,wy);
