@@ -54,9 +54,47 @@ void moveBody(Vec2& p,Vec2 velocity,float dt,float radius){
     next={p.x,p.y+velocity.y*dt};
     if(!blocked(next,radius)) p.y=next.y;
 }
+#if RPG_HAS_SDL3_TTF
+TTF_Font* gUiTextFont=nullptr;
+struct UiTextCacheEntry { SDL_Texture* texture=nullptr; int width=0,height=0; };
+std::unordered_map<std::string,UiTextCacheEntry> gUiTextCache;
+void setUiTextFont(TTF_Font* font){gUiTextFont=font;}
+void clearUiTextCache(){
+    for(auto& entry:gUiTextCache)if(entry.second.texture)SDL_DestroyTexture(entry.second.texture);
+    gUiTextCache.clear();
+}
+#endif
 void fillText(SDL_Renderer* r,const std::string& text,int x,int y,int scale,
               Uint8 red,Uint8 green,Uint8 blue){
-    // Compact 3x5 bitmap alphabet. No SDL_ttf or asset files required.
+#if RPG_HAS_SDL3_TTF
+    if(gUiTextFont && !text.empty()){
+        const int safeScale=std::clamp(scale,1,5);
+        const float sizeFactor=safeScale==1?.58f:safeScale==2?.76f:safeScale==3?1.f:1.22f;
+        const std::string key=text+"|"+std::to_string(red)+","+
+            std::to_string(green)+","+std::to_string(blue)+","+std::to_string(safeScale);
+        auto it=gUiTextCache.find(key);
+        if(it==gUiTextCache.end()){
+            SDL_Color tint{red,green,blue,255};
+            SDL_Surface* surface=TTF_RenderText_Blended_Wrapped(gUiTextFont,text.c_str(),0,tint,1600);
+            if(surface){
+                UiTextCacheEntry entry;
+                entry.width=surface->w;entry.height=surface->h;
+                entry.texture=SDL_CreateTextureFromSurface(r,surface);
+                SDL_DestroySurface(surface);
+                if(entry.texture){
+                    SDL_SetTextureBlendMode(entry.texture,SDL_BLENDMODE_BLEND);
+                    it=gUiTextCache.emplace(key,entry).first;
+                }
+            }
+        }
+        if(it!=gUiTextCache.end() && it->second.texture){
+            SDL_FRect dst{float(x),float(y),float(it->second.width)*sizeFactor,
+                          float(it->second.height)*sizeFactor};
+            SDL_RenderTexture(r,it->second.texture,nullptr,&dst);
+            return;
+        }
+    }
+#endif
     static const std::array<std::pair<char,const char*>,72> glyphs{{
         {'A',"010101111101101"},{'B',"110101110101110"},{'C',"011100100100011"},
         {'D',"110101101101110"},{'E',"111100110100111"},{'F',"111100110100100"},
@@ -73,43 +111,24 @@ void fillText(SDL_Renderer* r,const std::string& text,int x,int y,int scale,
         {'9',"010101011001110"},{':',"000010000010000"},{'/',"001001010100100"},
         {'-',"000000111000000"},{'.',"000000000000010"},{'!',"010010010000010"},
         {' ',"000000000000000"},
-        {'a',"000011101111101"},
-        {'b',"100110101101110"},
-        {'c',"000011100100011"},
-        {'d',"001011101101011"},
-        {'e',"000010101110011"},
-        {'f',"011100110100100"},
-        {'g',"000011101011110"},
-        {'h',"100110101101101"},
-        {'i',"010000010010010"},
-        {'j',"001000001101010"},
-        {'k',"100101110110101"},
-        {'l',"110010010010011"},
-        {'m',"000110111111101"},
-        {'n',"000110101101101"},
-        {'o',"000010101101010"},
-        {'p',"000110101110100"},
-        {'q',"000011101011001"},
-        {'r',"000101110100100"},
-        {'s',"000011110011110"},
-        {'t',"010111010010011"},
-        {'u',"000101101101011"},
-        {'v',"000101101101010"},
-        {'w',"000101111111010"},
-        {'x',"000101010010101"},
-        {'y',"000101101011110"},
-        {'z',"000111001010111"},
-        {'?', "111001010000010"},
-        {',', "000000000010100"},
-        {'\'', "010010000000000"}
+        {'a',"000011101111101"},{'b',"100110101101110"},{'c',"000011100100011"},
+        {'d',"001011101101011"},{'e',"000010101110011"},{'f',"011100110100100"},
+        {'g',"000011101011110"},{'h',"100110101101101"},{'i',"010000010010010"},
+        {'j',"001000001101010"},{'k',"100101110110101"},{'l',"110010010010011"},
+        {'m',"000110111111101"},{'n',"000110101101101"},{'o',"000010101101010"},
+        {'p',"000110101110100"},{'q',"000011101011001"},{'r',"000101110100100"},
+        {'s',"000011110011110"},{'t',"010111010010011"},{'u',"000101101101011"},
+        {'v',"000101101101010"},{'w',"000101111111010"},{'x',"000101010010101"},
+        {'y',"000101101011110"},{'z',"000111001010111"},{'?', "111001010000010"},
+        {',', "000000000010100"},{'\\'', "010010000000000"}
     }};
     int start=x;
     for(char ch:text){
-        if(ch=='\n'){y+=scale*7;x=start;continue;}
+        if(ch=='\\n'){y+=scale*7;x=start;continue;}
         const char* bits=nullptr;
-        for(const auto& g:glyphs) if(g.first==ch){bits=g.second;break;}
-        if(bits) for(int iy=0;iy<5;iy++) for(int ix=0;ix<3;ix++)
-            if(bits[iy*3+ix]=='1') rect(r,x+ix*scale,y+iy*scale,scale,scale,red,green,blue);
+        for(const auto& g:glyphs)if(g.first==ch){bits=g.second;break;}
+        if(bits)for(int iy=0;iy<5;iy++)for(int ix=0;ix<3;ix++)
+            if(bits[iy*3+ix]=='1')rect(r,x+ix*scale,y+iy*scale,scale,scale,red,green,blue);
         x+=scale*4;
     }
 }
