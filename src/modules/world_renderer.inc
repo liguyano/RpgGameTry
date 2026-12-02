@@ -347,6 +347,53 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
                 rect(r,sx,sy,2,1,238,218,164);
             }
         }
+
+        // Temporary stone path test near the sandbox entrance.
+        // The centreline is a short cubic curve in world coordinates; sampling
+        // in world space keeps the paving continuous across tile/chunk edges.
+        auto roadDistance=[&](float x,float y){
+            const Vec2 p0{70.f,100.f},p1{142.f,63.f},p2{245.f,206.f},p3{350.f,145.f};
+            float best=1.0e9f;
+            Vec2 previous=p0;
+            for(int s=1;s<=28;s++){
+                const float t=float(s)/28.f,u=1.f-t;
+                const Vec2 current{
+                    u*u*u*p0.x+3.f*u*u*t*p1.x+3.f*u*t*t*p2.x+t*t*t*p3.x,
+                    u*u*u*p0.y+3.f*u*u*t*p1.y+3.f*u*t*t*p2.y+t*t*t*p3.y
+                };
+                const float dx=current.x-previous.x,dy=current.y-previous.y;
+                const float denom=dx*dx+dy*dy;
+                const float q=denom>0.f?std::clamp(((x-previous.x)*dx+(y-previous.y)*dy)/denom,0.f,1.f):0.f;
+                const float ex=x-(previous.x+q*dx),ey=y-(previous.y+q*dy);
+                best=std::min(best,ex*ex+ey*ey);
+                previous=current;
+            }
+            return std::sqrt(best);
+        };
+        // Lay a muted mortar bed first, then individual irregular cobbles.
+        for(int oy=0;oy<SANDBOX_TILE;oy+=4)for(int ox=0;ox<SANDBOX_TILE;ox+=4){
+            const float wx=float(tx*SANDBOX_TILE+ox+2);
+            const float wy=float(ty*SANDBOX_TILE+oy+2);
+            if(roadDistance(wx,wy)<24.f)
+                rect(r,px+ox,py+oy,4,4,105,91,72);
+        }
+        for(int oy=0;oy<SANDBOX_TILE;oy+=8)for(int ox=0;ox<SANDBOX_TILE;ox+=8){
+            const int wx=tx*SANDBOX_TILE+ox,wy=ty*SANDBOX_TILE+oy;
+            const uint32_t stone=sandboxNoise(wx/8,wy/8,w.sandboxSeed^0x57A0EU);
+            const int jx=int(stone%3U)-1,jy=int((stone>>5)%3U)-1;
+            const float cx=float(wx+4+jx),cy=float(wy+4+jy);
+            if(roadDistance(cx,cy)>22.f)continue;
+            const int shade=int((stone>>10)%25U)-12;
+            const Uint8 sr=Uint8(std::clamp(177+shade,0,255));
+            const Uint8 sg=Uint8(std::clamp(157+shade,0,255));
+            const Uint8 sb=Uint8(std::clamp(125+shade,0,255));
+            rect(r,px+ox+1+jx,py+oy+1+jy,6,6,75,65,54);
+            rect(r,px+ox+1+jx,py+oy+jy,6,6,sr,sg,sb);
+            rect(r,px+ox+2+jx,py+oy+1+jy,4,1,
+                 Uint8(std::min(255,int(sr)+18)),
+                 Uint8(std::min(255,int(sg)+18)),
+                 Uint8(std::min(255,int(sb)+18)));
+        }
     }
 }
 void drawMap(SDL_Renderer* r,float time){
