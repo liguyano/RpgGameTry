@@ -113,6 +113,45 @@ void fillText(SDL_Renderer* r,const std::string& text,int x,int y,int scale,
         x+=scale*4;
     }
 }
+// Deterministic procedural oak placement for streamed sandbox terrain.
+bool sandboxTreePosition(World& w,int cellX,int cellY,Vec2& base){
+    const uint32_t h=sandboxNoise(cellX,cellY,w.sandboxSeed^0x71EEA11U);
+    if(h%100U>=46U)return false;
+    const int tx=cellX*7+1+int((h>>8)%5U);
+    const int ty=cellY*7+1+int((h>>16)%5U);
+    if(sandboxTileAt(w,tx,ty)!=0)return false;
+    base={float(tx*SANDBOX_TILE+SANDBOX_TILE/2),float(ty*SANDBOX_TILE+SANDBOX_TILE/2)};
+    return true;
+}
+bool sandboxTreeBlocked(World& w,Vec2 p,float radius){
+    const int tx=int(std::floor(p.x/float(SANDBOX_TILE)));
+    const int ty=int(std::floor(p.y/float(SANDBOX_TILE)));
+    const int cx=int(std::floor(double(tx)/7.0)),cy=int(std::floor(double(ty)/7.0));
+    for(int y=cy-1;y<=cy+1;y++)for(int x=cx-1;x<=cx+1;x++){
+        Vec2 base;if(!sandboxTreePosition(w,x,y,base))continue;
+        const float dx=p.x-base.x,dy=p.y-(base.y-15.f),limit=radius+13.f;
+        if(dx*dx+dy*dy<limit*limit)return true;
+    }
+    return false;
+}
+void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foreground){
+    if(!art.oakTree)return;
+    const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
+    const int minX=int(std::floor(camX/float(SANDBOX_TILE)))-2;
+    const int minY=int(std::floor(camY/float(SANDBOX_TILE)))-2;
+    const int maxX=int(std::floor((camX+WIDTH)/float(SANDBOX_TILE)))+2;
+    const int maxY=int(std::floor((camY+HEIGHT)/float(SANDBOX_TILE)))+2;
+    const int c0x=int(std::floor(double(minX)/7.0)),c0y=int(std::floor(double(minY)/7.0));
+    const int c1x=int(std::floor(double(maxX)/7.0)),c1y=int(std::floor(double(maxY)/7.0));
+    for(int cy=c0y;cy<=c1y;cy++)for(int cx=c0x;cx<=c1x;cx++){
+        Vec2 base;if(!sandboxTreePosition(w,cx,cy,base))continue;
+        if((base.y>w.hero.pos.y)!=foreground)continue;
+        constexpr float tw=150.f,th=137.f;
+        SDL_FRect dst{base.x-tw*.5f-camX,base.y-th-camY,tw,th};
+        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
+        SDL_RenderTexture(r,art.oakTree,nullptr,&dst);
+    }
+}
 void drawTree(SDL_Renderer* r,int x,int y,uint32_t seed){
     rect(r,x+13,y+17,7,14,77,51,30);
     rect(r,x+4,y+8,24,16,29,73,48);
