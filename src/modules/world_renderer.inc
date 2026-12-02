@@ -198,15 +198,22 @@ void drawAxeSwing(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 heroS
     if(!art.axeSwing || w.axeSwingTimer<=0.f)return;
     float textureW=0.f,textureH=0.f;
     if(!SDL_GetTextureSize(art.axeSwing,&textureW,&textureH)||textureW<=0.f||textureH<=0.f)return;
+    // aex_wave.png is a 1774x887 sheet: six large axe poses on one row.
+    // The axe artwork occupies the middle band; exclude the oversized
+    // transparent top/bottom margins so the sprite remains visible in-game.
     constexpr int frames=6;
+    constexpr float animationDuration=.72f;
     const float frameW=textureW/float(frames);
-    const float progress=1.f-w.axeSwingTimer/.48f;
+    const float cropTop=185.f;
+    const float cropHeight=510.f;
+    const float progress=std::clamp(1.f-w.axeSwingTimer/animationDuration,0.f,.999f);
     const int frame=std::clamp(int(progress*float(frames)),0,frames-1);
     const Vec2 direction=normalized(w.hero.facing);
-    const SDL_FRect src{frameW*float(frame),0.f,frameW,textureH};
-    const SDL_FRect dst{heroScreen.x+direction.x*18.f-38.f,
-                        heroScreen.y-52.f+direction.y*18.f,76.f,76.f};
-    SDL_RenderTexture(r,art.axeSwing,&src,&dst);
+    const SDL_FRect src{frameW*float(frame),cropTop,frameW,cropHeight};
+    const SDL_FRect dst{heroScreen.x+direction.x*25.f-54.f,
+                        heroScreen.y-82.f+direction.y*25.f,108.f,145.f};
+    const double angle=double(std::atan2(direction.y,direction.x)*180.f/3.14159265358979323846);
+    SDL_RenderTextureRotated(r,art.axeSwing,&src,&dst,angle,nullptr,SDL_FLIP_NONE);
 }
 void drawAxeChargeHud(SDL_Renderer* r,const World& w){
     if(!w.axeHoldActive)return;
