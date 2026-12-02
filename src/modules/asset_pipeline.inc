@@ -809,13 +809,14 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
 
     result.oakTree=loadArt(renderer,"oak_tree.png");
     result.oakTreeShake=loadArt(renderer,"oak_tree_shake.png");
-    result.axeSwing=loadArt(renderer,"aex_wave.png");
+    result.axeSwing=loadArt(renderer,"axe_wave.png");
+    result.wood=loadArt(renderer,"wood.png");
     if(result.axeSwing){
         float axeW=0.f,axeH=0.f;
         SDL_GetTextureSize(result.axeSwing,&axeW,&axeH);
         std::cerr<<"Axe swing sheet loaded: aex_wave.png ("<<int(axeW)<<"x"<<int(axeH)<<")\\n";
     }
-    for(SDL_Texture* texture:{result.oakTree,result.oakTreeShake,result.axeSwing})
+    for(SDL_Texture* texture:{result.oakTree,result.oakTreeShake,result.axeSwing,result.wood})
         if(texture)SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
     if(!result.oakTree)std::cerr<<"oak_tree.png missing; procedural sandbox trees disabled\\n";
     if(!result.oakTreeShake)std::cerr<<"oak_tree_shake.png missing; tree hit shake disabled\\n";
@@ -862,7 +863,7 @@ void drawBackground(SDL_Renderer* r,SDL_Texture* art){
 }
 void destroyArtAssets(ArtAssets& art){
     for(SDL_Texture* t:{art.home,art.village,art.outskirts,art.oakTree,
-                       art.oakTreeShake,art.axeSwing,art.hero,art.father,art.mother,art.lily})
+                       art.oakTreeShake,art.axeSwing,art.wood,art.hero,art.father,art.mother,art.lily})
         if(t)SDL_DestroyTexture(t);
     for(SDL_Texture* t:art.familyFrames)
         if(t)SDL_DestroyTexture(t);
