@@ -137,8 +137,13 @@ int main(int argc,char** argv){
                     world.quickSelected=std::clamp(int((ev.button.x-281.f)/50.f),0,7);
                 }
                 else if(world.dialogue.empty() && !world.shopMenu){
-                    faceHeroToScreen(world,float(ev.button.x),float(ev.button.y));
-                    attack(world);
+                    if(world.scene==Scene::SANDBOX &&
+                       world.quickSlots[size_t(world.quickSelected)]==2){
+                        beginAxeChop(world,float(ev.button.x),float(ev.button.y));
+                    }else{
+                        faceHeroToScreen(world,float(ev.button.x),float(ev.button.y));
+                        attack(world);
+                    }
                 }
             }
             if(ev.type==SDL_EVENT_MOUSE_BUTTON_UP &&
@@ -149,6 +154,8 @@ int main(int argc,char** argv){
                 if(world.inventoryOpen){
                     finishInventoryDrag(world,ev.button.x,ev.button.y);
                     world.inventoryMouseHeld=false;
+                }else if(world.axeHoldActive){
+                    releaseAxeChop(world);
                 }else if(world.hero.bowCharging){
                     faceHeroToScreen(world,float(ev.button.x),float(ev.button.y));
                     releaseAttack(world);
@@ -382,8 +389,10 @@ int main(int argc,char** argv){
             }
 
         }
-        if(world.scene==Scene::SANDBOX)
+        if(world.scene==Scene::SANDBOX){
+            drawAxeSwing(renderer,art,world,heroScreen);
             drawSandboxTrees(renderer,world,art,true);
+        }
         const int activeItem=world.quickSlots[size_t(world.quickSelected)];
         if(activeItem>0 && equipment::item(activeItem).slot==0 && activeItem!=3)
             drawSwordSwing(renderer,art,heroScreen,
@@ -412,6 +421,11 @@ int main(int argc,char** argv){
         if(world.inventoryOpen)drawInventory(renderer,world,art);
         else if(world.shopMenu)drawShopMenu(renderer,world,art);
         else if(world.dialogue.empty())drawQuickbar(renderer,world,art);
+        if(world.scene==Scene::SANDBOX){
+            drawAxeChargeHud(renderer,world);
+            if(world.sandboxActionMessageTimer>0.f)
+                fillText(renderer,world.sandboxActionMessage,350,466,2,246,224,174);
+        }
         SDL_RenderPresent(renderer);
         if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS))SDL_Delay(16);
     }
