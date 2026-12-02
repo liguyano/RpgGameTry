@@ -168,7 +168,8 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
         if(state && state->felled && state->shakeTimer<=0.f)continue;
         const bool shaking=state && state->shakeTimer>0.f && art.oakTreeShake && shakeCellW>0.f;
         const bool treeInFront=base.y>w.hero.pos.y;
-        if(treeInFront!=foreground)continue;
+        // All trees are rendered behind the player so their grass base never covers the hero.
+        (void)foreground;
 
         // A small positional sway makes the hit obvious even if a frame in
         // the shake sheet has nearly identical foliage to its neighbour.
@@ -181,7 +182,12 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
         if(shaking){
             const int frame=std::clamp(int((1.f-state->shakeTimer)*8.f),0,7);
-            const SDL_FRect src{float(frame)*shakeCellW,0.f,shakeCellW,shakeH};
+            // Each shake frame occupies one equal-width cell. Render the full
+            // cell into the exact same destination as the static tree so the
+            // grass/roots baseline stays locked to the ground.
+            const float left=std::floor(float(frame)*shakeW/8.f);
+            const float right=std::floor(float(frame+1)*shakeW/8.f);
+            const SDL_FRect src{left,0.f,right-left,shakeH};
             SDL_RenderTexture(r,art.oakTreeShake,&src,&dst);
         }else{
             SDL_RenderTexture(r,art.oakTree,nullptr,&dst);
@@ -193,33 +199,18 @@ void drawAxeSwing(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 heroS
     float textureW=0.f,textureH=0.f;
     if(!SDL_GetTextureSize(art.axeSwing,&textureW,&textureH)||textureW<=0.f||textureH<=0.f)return;
 
-    // aex_wave.png is a single-row 6-column sprite sheet. Select exactly
-    // one integer grid cell per frame, then trim that cell's transparent
-    // margins using the measured alpha bounds of the supplied sprite sheet.
+    // Current axe_wave.png is a six-column, one-row sheet. Use equal grid
+    // cells derived from the actual loaded texture dimensions; the old
+    // per-frame crop coordinates belonged to the previous sprite sheet.
     constexpr int frames=6;
-    constexpr int cropX[frames]={11,0,0,0,0,0};
-    constexpr int cropY[frames]={102,116,28,55,120,100};
-    constexpr int cropW[frames]={285,295,296,296,295,296};
-    constexpr int cropH[frames]={745,749,791,760,743,755};
-    const int sheetW=int(std::lround(textureW));
-    const int sheetH=int(std::lround(textureH));
-    const int cellLeft[frames]={0,296,591,887,1183,1478};
-    const int cellRight[frames]={296,591,887,1183,1478,1774};
-    const float progress=std::clamp(w.axeChargeTimer/3.f,0.f,1.f);
-    const int frame=std::clamp(int(progress*float(frames)),0,frames-1);
-    const float sx=float(cellLeft[frame]+cropX[frame]);
-    const float sy=float(cropY[frame]);
-    const float sw=float(std::min(cropW[frame],cellRight[frame]-cellLeft[frame]-cropX[frame]));
-    const float sh=float(std::min(cropH[frame],sheetH-cropY[frame]));
-    const SDL_FRect src{sx,sy,sw,sh};
-
-    // Keep the original axe proportions and place its handle close to the
-    // hero's hand. Each animation frame is drawn separately, never as a strip.
+    const float cellLeft=std::floor(float(std::clamp(
+        int(std::clamp(w.axeChargeTimer/3.f,0.f,1.f)*frames),0,frames-1))*textureW/frames);
+    const int frame=std::clamp(int(std::clamp(w.axeChargeTimer/3.f,0.f,1.f)*frames),0,frames-1);
+    const float left=std::floor(float(frame)*textureW/frames);
+    const float right=std::floor(float(frame+1)*textureW/frames);
+    const SDL_FRect src{left+2.f,0.f,std::max(1.f,right-left-4.f),textureH};
     constexpr float drawH=126.f;
-    const float drawW=drawH*(sw/sh);
-    // Axe swings have only two orientations: left and right.
-    // Vertical/diagonal hero facings are mapped to the nearest horizontal side;
-    // never rotate the sprite sheet, so the axe keeps its authored pose.
+    const float drawW=drawH*(src.w/src.h);
     const bool faceLeft=w.hero.facing.x<0.f;
     const SDL_FRect dst{heroScreen.x+(faceLeft?-24.f:24.f)-drawW*.5f,
                         heroScreen.y-78.f,drawW,drawH};
