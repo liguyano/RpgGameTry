@@ -223,7 +223,11 @@ int main(int argc,char** argv){
                         world.dialogueAge=float(world.dialogue.size())/34.f+1.f;
                     else interact(world);
                 }
-                else if(ev.key.key==SDLK_SPACE)attack(world);
+                else if(ev.key.key==SDLK_SPACE){
+                    if(!(world.scene==Scene::SANDBOX &&
+                         world.quickSlots[size_t(world.quickSelected)]==2))
+                        attack(world);
+                }
             }
         }
         Uint64 now=SDL_GetPerformanceCounter();
@@ -376,7 +380,8 @@ int main(int argc,char** argv){
             world.equipped[3]!=0);
         if(rigDrawn){
             skeletal::draw(renderer,rig,heroScreen,world.hero.moving,
-                           world.hero.animationTime,world.hero.slashTimer,
+                           world.hero.animationTime,
+                           world.scene==Scene::SANDBOX?0.f:world.hero.slashTimer,
                            world.showCollision,rigDirection==0 || rigDirection==4,
                            art.tunicAtlas,rigDirection,world.equipped[3]==18);
         }
@@ -384,7 +389,9 @@ int main(int argc,char** argv){
             if(!drawAnimatedHero(renderer,art,heroScreen,world.hero.facing,
                                  world.hero.moving,world.hero.animationTime)){
                 if(world.story>=9)
-                    drawKnight(renderer,heroScreen,world.hero.facing,world.hero.slashTimer,world.hero.hurtTimer>0);
+                    drawKnight(renderer,heroScreen,world.hero.facing,
+                               world.scene==Scene::SANDBOX?0.f:world.hero.slashTimer,
+                               world.hero.hurtTimer>0);
                 else drawYoungHero(renderer,heroScreen);
             }
 
