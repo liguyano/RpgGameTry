@@ -1,5 +1,49 @@
 // asset_pipeline.inc — implementation fragment; included inside main.cpp's anonymous namespace.
 // Keep the relative include order when refactoring dependencies.
+SDL_Texture* loadGrassTuft(SDL_Renderer* renderer){
+#if RPG_HAS_SDL3_IMAGE
+    namespace fs=std::filesystem;
+    const fs::path paths[]={fs::path("assets/grass.png"),fs::path("../assets/grass.png"),
+                            fs::path("../../assets/grass.png")};
+    for(const auto& path:paths){
+        if(!fs::exists(path))continue;
+        SDL_Surface* loaded=IMG_Load(path.string().c_str());
+        if(!loaded)continue;
+        SDL_Surface* rgba=SDL_ConvertSurface(loaded,SDL_PIXELFORMAT_RGBA32);
+        SDL_DestroySurface(loaded);
+        if(!rgba)continue;
+        int minX=rgba->w,minY=rgba->h,maxX=-1,maxY=-1;
+        for(int y=0;y<rgba->h;y++)for(int x=0;x<rgba->w;x++){
+            Uint8 red=0,green=0,blue=0,alpha=0;
+            if(SDL_ReadSurfacePixel(rgba,x,y,&red,&green,&blue,&alpha)&&alpha>12){
+                minX=std::min(minX,x);minY=std::min(minY,y);
+                maxX=std::max(maxX,x);maxY=std::max(maxY,y);
+            }
+        }
+        if(maxX<minX||maxY<minY){SDL_DestroySurface(rgba);continue;}
+        SDL_Surface* cropped=SDL_CreateSurface(maxX-minX+1,maxY-minY+1,SDL_PIXELFORMAT_RGBA32);
+        if(!cropped){SDL_DestroySurface(rgba);continue;}
+        SDL_FillSurfaceRect(cropped,nullptr,0);
+        const SDL_Rect src{minX,minY,maxX-minX+1,maxY-minY+1};
+        if(!SDL_BlitSurface(rgba,&src,cropped,nullptr)){
+            SDL_DestroySurface(rgba);SDL_DestroySurface(cropped);continue;
+        }
+        SDL_DestroySurface(rgba);
+        SDL_Texture* texture=SDL_CreateTextureFromSurface(renderer,cropped);
+        SDL_DestroySurface(cropped);
+        if(texture){
+            SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
+            SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
+            std::cerr<<"Grass tuft cropped to alpha bounds: "<<(maxX-minX+1)
+                     <<"x"<<(maxY-minY+1)<<"\\n";
+            return texture;
+        }
+    }
+#else
+    (void)renderer;
+#endif
+    return nullptr;
+}
 SDL_Texture* loadArt(SDL_Renderer* renderer,const char* filename){
     namespace fs=std::filesystem;
     const fs::path paths[]={
@@ -811,6 +855,7 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.oakTreeShake=loadArt(renderer,"oak_tree_shake.png");
     result.axeSwing=loadArt(renderer,"axe_wave.png");
     result.wood=loadArt(renderer,"wood.png");
+    result.grassTuft=loadGrassTuft(renderer);
     if(result.axeSwing){
         float axeW=0.f,axeH=0.f;
         SDL_GetTextureSize(result.axeSwing,&axeW,&axeH);
@@ -863,7 +908,7 @@ void drawBackground(SDL_Renderer* r,SDL_Texture* art){
 }
 void destroyArtAssets(ArtAssets& art){
     for(SDL_Texture* t:{art.home,art.village,art.outskirts,art.oakTree,
-                       art.oakTreeShake,art.axeSwing,art.wood,art.hero,art.father,art.mother,art.lily})
+                       art.oakTreeShake,art.axeSwing,art.wood,art.grassTuft,art.hero,art.father,art.mother,art.lily})
         if(t)SDL_DestroyTexture(t);
     for(SDL_Texture* t:art.familyFrames)
         if(t)SDL_DestroyTexture(t);
