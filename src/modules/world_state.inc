@@ -165,11 +165,13 @@ struct SandboxTreeState {
     float shakeTimer=0.f;
     bool felled=false;
 };
+struct WoodDrop { Vec2 pos{}; int amount=1; };
 struct World {
     Scene scene=Scene::HOME;
     uint32_t sandboxSeed=0x51A7B00FU;
     std::unordered_map<ChunkCoord,SandboxChunk,ChunkCoordHash> sandboxChunks;
     std::unordered_map<uint64_t,SandboxTreeState> sandboxTreeStates;
+    std::vector<WoodDrop> woodDrops;
     Vec2 sandboxCamera{};
     bool axeHoldActive=false;
     bool axeHitThisHold=false;
@@ -231,6 +233,7 @@ struct ArtAssets {
     SDL_Texture* oakTree=nullptr;
     SDL_Texture* oakTreeShake=nullptr;
     SDL_Texture* axeSwing=nullptr;
+    SDL_Texture* wood=nullptr;
     SDL_Texture* hero=nullptr;
     SDL_Texture* father=nullptr;
     SDL_Texture* mother=nullptr;
