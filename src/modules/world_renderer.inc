@@ -120,11 +120,11 @@ void fillText(SDL_Renderer* r,const std::string& text,int x,int y,int scale,
         {'s',"000011110011110"},{'t',"010111010010011"},{'u',"000101101101011"},
         {'v',"000101101101010"},{'w',"000101111111010"},{'x',"000101010010101"},
         {'y',"000101101011110"},{'z',"000111001010111"},{'?', "111001010000010"},
-        {',', "000000000010100"},{'\\'', "010010000000000"}
+        {',', "000000000010100"},{'\'', "010010000000000"}
     }};
     int start=x;
     for(char ch:text){
-        if(ch=='\\n'){y+=scale*7;x=start;continue;}
+        if(ch=='\n'){y+=scale*7;x=start;continue;}
         const char* bits=nullptr;
         for(const auto& g:glyphs)if(g.first==ch){bits=g.second;break;}
         if(bits)for(int iy=0;iy<5;iy++)for(int ix=0;ix<3;ix++)
@@ -185,7 +185,6 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
         const SandboxTreeState* state=it==w.sandboxTreeStates.end()?nullptr:&it->second;
         if(state && state->felled && state->shakeTimer<=0.f)continue;
         const bool shaking=state && state->shakeTimer>0.f && art.oakTreeShake && shakeCellW>0.f;
-        const bool treeInFront=base.y>w.hero.pos.y;
         // All trees are rendered behind the player so their grass base never covers the hero.
         (void)foreground;
 
