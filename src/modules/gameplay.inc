@@ -274,8 +274,10 @@ void update(World& w,const bool* keys,float dt){
             east_map::move(w.hero.pos,{dir.x*PLAYER_SPEED,dir.y*PLAYER_SPEED},
                            dt,10.f);
         }else if(w.scene==Scene::SANDBOX){
-            w.hero.pos.x+=dir.x*PLAYER_SPEED*dt;
-            w.hero.pos.y+=dir.y*PLAYER_SPEED*dt;
+            Vec2 next{w.hero.pos.x+dir.x*PLAYER_SPEED*dt,w.hero.pos.y};
+            if(!sandboxTreeBlocked(w,next,11.f))w.hero.pos.x=next.x;
+            next={w.hero.pos.x,w.hero.pos.y+dir.y*PLAYER_SPEED*dt};
+            if(!sandboxTreeBlocked(w,next,11.f))w.hero.pos.y=next.y;
             updateSandboxCamera(w);
         }else{
             if(w.largeVillage)village::move(w.hero.pos,{dir.x*PLAYER_SPEED,dir.y*PLAYER_SPEED},dt,8);
