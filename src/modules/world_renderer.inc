@@ -223,12 +223,14 @@ void drawAxeSwing(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 heroS
     // hero's hand. Each animation frame is drawn separately, never as a strip.
     constexpr float drawH=126.f;
     const float drawW=drawH*(sw/sh);
-    const Vec2 direction=normalized(w.hero.facing);
-    const SDL_FRect dst{heroScreen.x+direction.x*24.f-drawW*.5f,
-                        heroScreen.y-78.f+direction.y*20.f,
-                        drawW,drawH};
-    const double angle=double(std::atan2(direction.y,direction.x)*180.f/3.14159265358979323846);
-    SDL_RenderTextureRotated(r,art.axeSwing,&src,&dst,angle,nullptr,SDL_FLIP_NONE);
+    // Axe swings have only two orientations: left and right.
+    // Vertical/diagonal hero facings are mapped to the nearest horizontal side;
+    // never rotate the sprite sheet, so the axe keeps its authored pose.
+    const bool faceLeft=w.hero.facing.x<0.f;
+    const SDL_FRect dst{heroScreen.x+(faceLeft?-24.f:24.f)-drawW*.5f,
+                        heroScreen.y-78.f,drawW,drawH};
+    SDL_RenderTextureRotated(r,art.axeSwing,&src,&dst,0.0,nullptr,
+                             faceLeft?SDL_FLIP_HORIZONTAL:SDL_FLIP_NONE);
 }
 void drawWoodDrops(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 camera){
     if(!art.wood)return;
