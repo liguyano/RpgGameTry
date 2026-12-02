@@ -160,11 +160,24 @@ void updateVillagerMotion(std::array<VillagerMotion,VILLAGER_COUNT>& npcs,Vec2 h
     }
 }
 
+struct SandboxTreeState {
+    int hits=0;
+    float shakeTimer=0.f;
+    bool felled=false;
+};
 struct World {
     Scene scene=Scene::HOME;
     uint32_t sandboxSeed=0x51A7B00FU;
     std::unordered_map<ChunkCoord,SandboxChunk,ChunkCoordHash> sandboxChunks;
+    std::unordered_map<uint64_t,SandboxTreeState> sandboxTreeStates;
     Vec2 sandboxCamera{};
+    bool axeHoldActive=false;
+    bool axeHitThisHold=false;
+    int axeTargetCellX=0,axeTargetCellY=0;
+    float axeChargeTimer=0.f;
+    float axeSwingTimer=0.f;
+    std::string sandboxActionMessage;
+    float sandboxActionMessageTimer=0.f;
     int story=0;
     std::string dialogue;
     std::string speaker;
@@ -215,6 +228,8 @@ struct ArtAssets {
     bool expandedVillage=false;
     SDL_Texture* outskirts=nullptr;
     SDL_Texture* oakTree=nullptr;
+    SDL_Texture* oakTreeShake=nullptr;
+    SDL_Texture* axeSwing=nullptr;
     SDL_Texture* hero=nullptr;
     SDL_Texture* father=nullptr;
     SDL_Texture* mother=nullptr;
