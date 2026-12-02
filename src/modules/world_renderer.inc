@@ -155,42 +155,36 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
     const int c0x=int(std::floor(double(minX)/7.0)),c0y=int(std::floor(double(minY)/7.0));
     const int c1x=int(std::floor(double(maxX)/7.0)),c1y=int(std::floor(double(maxY)/7.0));
     constexpr float tw=150.f,th=137.f;
-    constexpr float normalW=1312.f,normalH=1199.f,normalLowerH=300.f;
-    constexpr float shakeSheetW=1774.f,shakeFrames=8.f;
-    constexpr float shakeCellW=shakeSheetW/shakeFrames;
-    constexpr float shakeTop=300.f,shakeCellH=280.f,shakeLowerH=60.f;
-    const float normalLowerScreenH=th*(normalLowerH/normalH);
-    const float shakeLowerScreenH=th*(shakeLowerH/shakeCellH);
+    float normalW=0.f,normalH=0.f,shakeW=0.f,shakeH=0.f;
+    SDL_GetTextureSize(art.oakTree,&normalW,&normalH);
+    if(art.oakTreeShake)SDL_GetTextureSize(art.oakTreeShake,&shakeW,&shakeH);
+    constexpr int shakeFrames=8;
+    const float shakeCellW=shakeW/float(shakeFrames);
     for(int cy=c0y;cy<=c1y;cy++)for(int cx=c0x;cx<=c1x;cx++){
-        Vec2 base;if(!sandboxTreePosition(w,cx,cy,base))continue;
+        Vec2 base;
+        if(!sandboxTreePosition(w,cx,cy,base))continue;
         const auto it=w.sandboxTreeStates.find(sandboxTreeKey(cx,cy));
         const SandboxTreeState* state=it==w.sandboxTreeStates.end()?nullptr:&it->second;
         if(state && state->felled && state->shakeTimer<=0.f)continue;
-        const SDL_FRect dst{base.x-tw*.5f-camX,base.y-th-camY,tw,th};
-        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
-        const bool shaking=state && state->shakeTimer>0.f && art.oakTreeShake;
-        const int frame=shaking?std::clamp(int((.72f-state->shakeTimer)/.72f*8.f),0,7):0;
+        const bool shaking=state && state->shakeTimer>0.f && art.oakTreeShake && shakeCellW>0.f;
         const bool treeInFront=base.y>w.hero.pos.y;
-        if(!foreground){
-            if(shaking){
-                const SDL_FRect src{float(frame)*shakeCellW,shakeTop+shakeCellH-shakeLowerH,shakeCellW,shakeLowerH};
-                const SDL_FRect part{dst.x,dst.y+th-shakeLowerScreenH,tw,shakeLowerScreenH};
-                SDL_RenderTexture(r,art.oakTreeShake,&src,&part);
-            }else{
-                const SDL_FRect src{0.f,normalH-normalLowerH,normalW,normalLowerH};
-                const SDL_FRect part{dst.x,dst.y+th-normalLowerScreenH,tw,normalLowerScreenH};
-                SDL_RenderTexture(r,art.oakTree,&src,&part);
-            }
-        }
         if(treeInFront!=foreground)continue;
+
+        // A small positional sway makes the hit obvious even if a frame in
+        // the shake sheet has nearly identical foliage to its neighbour.
+        float swayX=0.f;
         if(shaking){
-            const SDL_FRect src{float(frame)*shakeCellW,shakeTop,shakeCellW,shakeCellH-shakeLowerH};
-            const SDL_FRect part{dst.x,dst.y,tw,th-shakeLowerScreenH};
-            SDL_RenderTexture(r,art.oakTreeShake,&src,&part);
+            const float elapsed=1.f-state->shakeTimer;
+            swayX=std::sin(elapsed*34.f)*std::max(0.f,state->shakeTimer)*8.f;
+        }
+        const SDL_FRect dst{base.x-tw*.5f-camX+swayX,base.y-th-camY,tw,th};
+        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
+        if(shaking){
+            const int frame=std::clamp(int((1.f-state->shakeTimer)*8.f),0,7);
+            const SDL_FRect src{float(frame)*shakeCellW,0.f,shakeCellW,shakeH};
+            SDL_RenderTexture(r,art.oakTreeShake,&src,&dst);
         }else{
-            const SDL_FRect src{0.f,0.f,normalW,normalH-normalLowerH};
-            const SDL_FRect part{dst.x,dst.y,tw,th-normalLowerScreenH};
-            SDL_RenderTexture(r,art.oakTree,&src,&part);
+            SDL_RenderTexture(r,art.oakTree,nullptr,&dst);
         }
     }
 }
