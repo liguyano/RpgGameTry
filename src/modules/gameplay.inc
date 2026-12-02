@@ -287,20 +287,44 @@ void update(World& w,const bool* keys,float dt){
     if(w.axeHoldActive && !w.axeHitThisHold && w.scene==Scene::SANDBOX){
         w.axeChargeTimer=std::min(3.f,w.axeChargeTimer+dt);
         if(w.axeChargeTimer>=3.f){
-            // Reaching the last animation frame consumes one chop attempt.
-            // No tree is required to play or hold the axe animation.
+            // One fully charged swing can damage one tree, but swinging itself
+            // never requires a tree target.
             w.axeHitThisHold=true;
+            bool landed=false;
             if(w.axeHasTarget){
-                auto& tree=sandboxTreeState(w,w.axeTargetCellX,w.axeTargetCellY);
-                if(!tree.felled && tree.hits<3){
-                    ++tree.hits;
-                    tree.shakeTimer=.72f;
-                    if(tree.hits>=3)tree.felled=true;
-                    w.sandboxActionMessage=tree.hits>=3?std::string("TREE FELLED"):(std::string("TREE HIT  ")+std::to_string(tree.hits)+"/3");
-                    w.sandboxActionMessageTimer=1.4f;
+                Vec2 base{};
+                if(sandboxTreePosition(w,w.axeTargetCellX,w.axeTargetCellY,base) &&
+                   game::distanceSquared(w.hero.pos,base)<=125.f*125.f){
+                    auto& tree=sandboxTreeState(w,w.axeTargetCellX,w.axeTargetCellY);
+                    if(!tree.felled && tree.hits<3){
+                        ++tree.hits;
+                        tree.shakeTimer=.72f;
+                        landed=true;
+                        if(tree.hits>=3){
+                            tree.felled=true;
+                            w.woodDrops.push_back({{base.x-20.f,base.y+8.f},1});
+                            w.woodDrops.push_back({{base.x,base.y+14.f},1});
+                            w.woodDrops.push_back({{base.x+20.f,base.y+8.f},1});
+                        }
+                        w.sandboxActionMessage=tree.hits>=3?std::string("TREE FELLED  +3 WOOD"):(std::string("TREE HIT  ")+std::to_string(tree.hits)+"/3");
+                        w.sandboxActionMessageTimer=1.8f;
+                    }
                 }
             }
+            if(!landed && w.sandboxActionMessage.empty()){
+                w.sandboxActionMessage="SWING READY - NO TREE IN REACH";
+                w.sandboxActionMessageTimer=1.2f;
+            }
         }
+    }
+    // Wood is collected automatically when the player walks close to it.
+    for(auto it=w.woodDrops.begin();it!=w.woodDrops.end();){
+        if(game::distanceSquared(w.hero.pos,it->pos)<=34.f*34.f){
+            const int remaining=it->amount;
+            if(equipment::addToBag(w.bag,w.bagCount,equipment::WOOD_ID,remaining))
+                it=w.woodDrops.erase(it);
+            else ++it;
+        }else ++it;
     }
     if(!w.dialogue.empty()){
         // The opening narrator text should not force an E/Space press before
@@ -321,7 +345,6 @@ void update(World& w,const bool* keys,float dt){
     Vec2 input{static_cast<float>(int(keys[SDL_SCANCODE_D])-int(keys[SDL_SCANCODE_A])),
                static_cast<float>(int(keys[SDL_SCANCODE_S])-int(keys[SDL_SCANCODE_W]))};
     auto dir=normalized(input);
-    if(w.axeHoldActive && w.scene==Scene::SANDBOX)dir={0.f,0.f};
     if(dir.x!=0 || dir.y!=0){
         if(!(w.hero.bowCharging && w.hero.mouseAimActive))
             w.hero.facing=dir;
