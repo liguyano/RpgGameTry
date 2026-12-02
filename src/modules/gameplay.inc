@@ -49,7 +49,8 @@ void faceHeroToScreen(World& w,float screenX,float screenY){
         w.hero.facing=normalized(toward);
 }
 bool beginAxeChop(World& w,float screenX,float screenY){
-    if(w.scene!=Scene::SANDBOX || w.quickSlots[size_t(w.quickSelected)]!=2)return false;
+    if((w.scene!=Scene::SANDBOX && w.scene!=Scene::VILLAGE) ||
+       w.quickSlots[size_t(w.quickSelected)]!=2)return false;
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
     const Vec2 click{screenX+camX,screenY+camY};
     w.axeHoldActive=true;
@@ -284,14 +285,15 @@ void update(World& w,const bool* keys,float dt){
         entry.second.shakeTimer=std::max(0.f,entry.second.shakeTimer-dt);
     w.axeSwingTimer=std::max(0.f,w.axeSwingTimer-dt);
     w.sandboxActionMessageTimer=std::max(0.f,w.sandboxActionMessageTimer-dt);
-    if(w.axeHoldActive && !w.axeHitThisHold && w.scene==Scene::SANDBOX){
+    if(w.axeHoldActive && !w.axeHitThisHold &&
+       (w.scene==Scene::SANDBOX || w.scene==Scene::VILLAGE)){
         w.axeChargeTimer=std::min(3.f,w.axeChargeTimer+dt);
         if(w.axeChargeTimer>=3.f){
             // One fully charged swing can damage one tree, but swinging itself
             // never requires a tree target.
             w.axeHitThisHold=true;
             bool landed=false;
-            if(w.axeHasTarget){
+            if(w.axeHasTarget && w.scene==Scene::SANDBOX){
                 Vec2 base{};
                 if(sandboxTreePosition(w,w.axeTargetCellX,w.axeTargetCellY,base) &&
                    game::distanceSquared(w.hero.pos,base)<=125.f*125.f){
