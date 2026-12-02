@@ -123,12 +123,23 @@ bool sandboxTreePosition(World& w,int cellX,int cellY,Vec2& base){
     base={float(tx*SANDBOX_TILE+SANDBOX_TILE/2),float(ty*SANDBOX_TILE+SANDBOX_TILE/2)};
     return true;
 }
+uint64_t sandboxTreeKey(int cellX,int cellY){
+    return (uint64_t(uint32_t(cellX))<<32)|uint64_t(uint32_t(cellY));
+}
+SandboxTreeState& sandboxTreeState(World& w,int cellX,int cellY){
+    return w.sandboxTreeStates[sandboxTreeKey(cellX,cellY)];
+}
+bool sandboxTreeRemoved(const World& w,int cellX,int cellY){
+    const auto it=w.sandboxTreeStates.find(sandboxTreeKey(cellX,cellY));
+    return it!=w.sandboxTreeStates.end() && it->second.felled &&
+           it->second.shakeTimer<=0.f;
+}
 bool sandboxTreeBlocked(World& w,Vec2 p,float radius){
     const int tx=int(std::floor(p.x/float(SANDBOX_TILE)));
     const int ty=int(std::floor(p.y/float(SANDBOX_TILE)));
     const int cx=int(std::floor(double(tx)/7.0)),cy=int(std::floor(double(ty)/7.0));
     for(int y=cy-1;y<=cy+1;y++)for(int x=cx-1;x<=cx+1;x++){
-        Vec2 base;if(!sandboxTreePosition(w,x,y,base))continue;
+        Vec2 base;if(!sandboxTreePosition(w,x,y,base)||sandboxTreeRemoved(w,x,y))continue;
         const float dx=p.x-base.x,dy=p.y-(base.y-15.f),limit=radius+13.f;
         if(dx*dx+dy*dy<limit*limit)return true;
     }
@@ -143,34 +154,70 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
     const int maxY=int(std::floor((camY+HEIGHT)/float(SANDBOX_TILE)))+2;
     const int c0x=int(std::floor(double(minX)/7.0)),c0y=int(std::floor(double(minY)/7.0));
     const int c1x=int(std::floor(double(maxX)/7.0)),c1y=int(std::floor(double(maxY)/7.0));
-    // Keep the entire lower root/grass area behind the hero. The upper
-    // canopy/trunk still uses normal depth sorting so trees can overlap the
-    // player naturally. This is visual-only; tree collision is unchanged.
     constexpr float tw=150.f,th=137.f;
-    constexpr float sourceW=1312.f,sourceH=1199.f;
-    constexpr float lowerSourceH=300.f;
-    constexpr float upperSourceH=sourceH-lowerSourceH;
-    constexpr float lowerScreenH=th*(lowerSourceH/sourceH);
-    const SDL_FRect upperSrc{0.f,0.f,sourceW,upperSourceH};
-    const SDL_FRect lowerSrc{0.f,upperSourceH,sourceW,lowerSourceH};
+    constexpr float normalW=1312.f,normalH=1199.f,normalLowerH=300.f;
+    constexpr float shakeSheetW=1774.f,shakeFrames=8.f;
+    constexpr float shakeCellW=shakeSheetW/shakeFrames;
+    constexpr float shakeTop=300.f,shakeCellH=280.f,shakeLowerH=60.f;
+    const float normalLowerScreenH=th*(normalLowerH/normalH);
+    const float shakeLowerScreenH=th*(shakeLowerH/shakeCellH);
     for(int cy=c0y;cy<=c1y;cy++)for(int cx=c0x;cx<=c1x;cx++){
         Vec2 base;if(!sandboxTreePosition(w,cx,cy,base))continue;
+        const auto it=w.sandboxTreeStates.find(sandboxTreeKey(cx,cy));
+        const SandboxTreeState* state=it==w.sandboxTreeStates.end()?nullptr:&it->second;
+        if(state && state->felled && state->shakeTimer<=0.f)continue;
         const SDL_FRect dst{base.x-tw*.5f-camX,base.y-th-camY,tw,th};
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
-
-        // Roots and the ground patch are always rendered below the hero.
-        if(!foreground){
-            const SDL_FRect lowerDst{dst.x,dst.y+th-lowerScreenH,tw,lowerScreenH};
-            SDL_RenderTexture(r,art.oakTree,&lowerSrc,&lowerDst);
-        }
-
-        // Only the upper trunk/canopy are depth-sorted against the hero.
+        const bool shaking=state && state->shakeTimer>0.f && art.oakTreeShake;
+        const int frame=shaking?std::clamp(int((.72f-state->shakeTimer)/.72f*8.f),0,7):0;
         const bool treeInFront=base.y>w.hero.pos.y;
+        if(!foreground){
+            if(shaking){
+                const SDL_FRect src{float(frame)*shakeCellW,shakeTop+shakeCellH-shakeLowerH,shakeCellW,shakeLowerH};
+                const SDL_FRect part{dst.x,dst.y+th-shakeLowerScreenH,tw,shakeLowerScreenH};
+                SDL_RenderTexture(r,art.oakTreeShake,&src,&part);
+            }else{
+                const SDL_FRect src{0.f,normalH-normalLowerH,normalW,normalLowerH};
+                const SDL_FRect part{dst.x,dst.y+th-normalLowerScreenH,tw,normalLowerScreenH};
+                SDL_RenderTexture(r,art.oakTree,&src,&part);
+            }
+        }
         if(treeInFront!=foreground)continue;
-        const SDL_FRect upperDst{dst.x,dst.y,tw,th-lowerScreenH};
-        SDL_RenderTexture(r,art.oakTree,&upperSrc,&upperDst);
+        if(shaking){
+            const SDL_FRect src{float(frame)*shakeCellW,shakeTop,shakeCellW,shakeCellH-shakeLowerH};
+            const SDL_FRect part{dst.x,dst.y,tw,th-shakeLowerScreenH};
+            SDL_RenderTexture(r,art.oakTreeShake,&src,&part);
+        }else{
+            const SDL_FRect src{0.f,0.f,normalW,normalH-normalLowerH};
+            const SDL_FRect part{dst.x,dst.y,tw,th-normalLowerScreenH};
+            SDL_RenderTexture(r,art.oakTree,&src,&part);
+        }
     }
 }
+void drawAxeSwing(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 heroScreen){
+    if(!art.axeSwing || w.axeSwingTimer<=0.f)return;
+    float textureW=0.f,textureH=0.f;
+    if(!SDL_GetTextureSize(art.axeSwing,&textureW,&textureH)||textureW<=0.f||textureH<=0.f)return;
+    constexpr int frames=6;
+    const float frameW=textureW/float(frames);
+    const float progress=1.f-w.axeSwingTimer/.48f;
+    const int frame=std::clamp(int(progress*float(frames)),0,frames-1);
+    const Vec2 direction=normalized(w.hero.facing);
+    const SDL_FRect src{frameW*float(frame),0.f,frameW,textureH};
+    const SDL_FRect dst{heroScreen.x+direction.x*18.f-38.f,
+                        heroScreen.y-52.f+direction.y*18.f,76.f,76.f};
+    SDL_RenderTexture(r,art.axeSwing,&src,&dst);
+}
+void drawAxeChargeHud(SDL_Renderer* r,const World& w){
+    if(!w.axeHoldActive)return;
+    constexpr float width=180.f,height=9.f,x=390.f,y=492.f;
+    fillText(r,"CHOP CHARGE  "+std::to_string(std::min(3,int(w.axeChargeTimer)))+"/3s",
+             int(x),int(y-22.f),2,246,224,174);
+    rect(r,int(x),int(y),int(width),int(height),35,30,24);
+    rect(r,int(x+1),int(y+1),int((width-2.f)*std::clamp(w.axeChargeTimer/3.f,0.f,1.f)),
+         int(height-2.f),203,151,66);
+}
+
 void drawTree(SDL_Renderer* r,int x,int y,uint32_t seed){
     rect(r,x+13,y+17,7,14,77,51,30);
     rect(r,x+4,y+8,24,16,29,73,48);
