@@ -195,18 +195,15 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
     }
 }
 void drawAxeSwing(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 heroScreen){
-    if(!art.axeSwing || w.axeSwingTimer<=0.f)return;
+    if(!art.axeSwing || !w.axeHoldActive)return;
     float textureW=0.f,textureH=0.f;
     if(!SDL_GetTextureSize(art.axeSwing,&textureW,&textureH)||textureW<=0.f||textureH<=0.f)return;
-    // aex_wave.png is a 1774x887 sheet: six large axe poses on one row.
-    // The axe artwork occupies the middle band; exclude the oversized
-    // transparent top/bottom margins so the sprite remains visible in-game.
+    // Progress through all six poses over the three-second hold, then
+    // clamp to the final pose until the mouse button is released.
     constexpr int frames=6;
-    constexpr float animationDuration=.72f;
     const float frameW=textureW/float(frames);
-    const float cropTop=185.f;
-    const float cropHeight=510.f;
-    const float progress=std::clamp(1.f-w.axeSwingTimer/animationDuration,0.f,.999f);
+    const float cropTop=185.f,cropHeight=510.f;
+    const float progress=std::clamp(w.axeChargeTimer/3.f,0.f,1.f);
     const int frame=std::clamp(int(progress*float(frames)),0,frames-1);
     const Vec2 direction=normalized(w.hero.facing);
     const SDL_FRect src{frameW*float(frame),cropTop,frameW,cropHeight};
