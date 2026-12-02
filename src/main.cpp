@@ -397,7 +397,6 @@ int main(int argc,char** argv){
         }
         const int activeItem=world.quickSlots[size_t(world.quickSelected)];
         if(world.scene==Scene::SANDBOX){
-            drawSandboxTrees(renderer,world,art,true);
             drawWoodDrops(renderer,art,world,stepCamera);
         }
         // Weapon ID 2 is the battle axe in every scene: never route it through
