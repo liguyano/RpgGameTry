@@ -6,6 +6,8 @@ void reset(World& w){
     // Bow is available in the first quick slot immediately for combat testing.
     w.quickSlots[0]=3;
     w.quickCount[0]=1;
+    w.quickSlots[1]=2;
+    w.quickCount[1]=1;
     showDialogue(w,"NARRATOR","ASHVALE. A QUIET MORNING.\nTHE FIRE IS WARM AND HOME IS SAFE.");
     /* The old encounter is saved until the story reaches the road. */
     w.enemies={
@@ -45,6 +47,52 @@ void faceHeroToScreen(World& w,float screenX,float screenY){
     const Vec2 toward{screenX-heroScreen.x,screenY-heroScreen.y};
     if(game::distanceSquared({0.f,0.f},toward)>16.f)
         w.hero.facing=normalized(toward);
+}
+bool beginAxeChop(World& w,float screenX,float screenY){
+    if(w.scene!=Scene::SANDBOX || w.quickSlots[size_t(w.quickSelected)]!=2)return false;
+    const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
+    const Vec2 click{screenX+camX,screenY+camY};
+    const int tileX=int(std::floor(click.x/float(SANDBOX_TILE)));
+    const int tileY=int(std::floor(click.y/float(SANDBOX_TILE)));
+    const int cellX=int(std::floor(double(tileX)/7.0));
+    const int cellY=int(std::floor(double(tileY)/7.0));
+    float best=1.0e30f;
+    int targetX=0,targetY=0;
+    Vec2 targetBase{};
+    bool found=false;
+    for(int cy=cellY-2;cy<=cellY+2;cy++)for(int cx=cellX-2;cx<=cellX+2;cx++){
+        Vec2 base;
+        if(!sandboxTreePosition(w,cx,cy,base)||sandboxTreeRemoved(w,cx,cy))continue;
+        if(click.x<base.x-75.f||click.x>base.x+75.f||
+           click.y<base.y-137.f||click.y>base.y)continue;
+        const float dx=click.x-base.x,dy=click.y-(base.y-68.f);
+        const float distance=dx*dx+dy*dy;
+        if(distance<best){best=distance;targetX=cx;targetY=cy;targetBase=base;found=true;}
+    }
+    if(!found){
+        w.sandboxActionMessage="CLICK ON A TREE";
+        w.sandboxActionMessageTimer=1.5f;
+        return false;
+    }
+    if(game::distanceSquared(w.hero.pos,targetBase)>125.f*125.f){
+        w.sandboxActionMessage="MOVE CLOSER TO THE TREE";
+        w.sandboxActionMessageTimer=1.8f;
+        return false;
+    }
+    w.axeTargetCellX=targetX;
+    w.axeTargetCellY=targetY;
+    w.axeHoldActive=true;
+    w.axeHitThisHold=false;
+    w.axeChargeTimer=0.f;
+    w.hero.facing=normalized({targetBase.x-w.hero.pos.x,targetBase.y-w.hero.pos.y});
+    w.sandboxActionMessage="HOLD TO CHOP";
+    w.sandboxActionMessageTimer=1.2f;
+    return true;
+}
+void releaseAxeChop(World& w){
+    w.axeHoldActive=false;
+    w.axeHitThisHold=false;
+    w.axeChargeTimer=0.f;
 }
 void attack(World& w){
     if(!w.dialogue.empty() || w.inventoryOpen || w.shopMenu ||
@@ -236,6 +284,29 @@ void updateSandboxCamera(World& w){
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
     w.time+=dt;
+    for(auto& entry:w.sandboxTreeStates)
+        entry.second.shakeTimer=std::max(0.f,entry.second.shakeTimer-dt);
+    w.axeSwingTimer=std::max(0.f,w.axeSwingTimer-dt);
+    w.sandboxActionMessageTimer=std::max(0.f,w.sandboxActionMessageTimer-dt);
+    if(w.axeHoldActive && !w.axeHitThisHold && w.scene==Scene::SANDBOX){
+        w.axeChargeTimer+=dt;
+        if(w.axeChargeTimer>=3.f){
+            auto& tree=sandboxTreeState(w,w.axeTargetCellX,w.axeTargetCellY);
+            if(!tree.felled && tree.hits<3){
+                ++tree.hits;
+                tree.shakeTimer=.72f;
+                if(tree.hits>=3)tree.felled=true;
+                w.axeSwingTimer=.48f;
+                w.axeHitThisHold=true;
+                w.sandboxActionMessage=tree.hits>=3?"TREE FELLED":"TREE HIT  "+std::to_string(tree.hits)+"/3";
+                w.sandboxActionMessageTimer=1.4f;
+            }else{
+                w.axeHitThisHold=true;
+                w.sandboxActionMessage="TREE ALREADY FELLED";
+                w.sandboxActionMessageTimer=1.2f;
+            }
+        }
+    }
     if(!w.dialogue.empty()){
         // The opening narrator text should not force an E/Space press before
         // the player can simply walk out of the house.
@@ -255,6 +326,7 @@ void update(World& w,const bool* keys,float dt){
     Vec2 input{static_cast<float>(int(keys[SDL_SCANCODE_D])-int(keys[SDL_SCANCODE_A])),
                static_cast<float>(int(keys[SDL_SCANCODE_S])-int(keys[SDL_SCANCODE_W]))};
     auto dir=normalized(input);
+    if(w.axeHoldActive && w.scene==Scene::SANDBOX)dir={0.f,0.f};
     if(dir.x!=0 || dir.y!=0){
         if(!(w.hero.bowCharging && w.hero.mouseAimActive))
             w.hero.facing=dir;
