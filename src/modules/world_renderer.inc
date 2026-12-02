@@ -177,16 +177,16 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
                 SDL_FRect src{},edge{};
                 if(side==0){ // grass protrudes downward from top edge
                     src={0.f,0.f,1254.f,1254.f*f};
-                    edge={float(px),float(py),16.f,float(amount)};
+                    edge={float(px),float(py),float(SANDBOX_TILE),float(amount)};
                 }else if(side==1){ // grass protrudes left from right edge
                     src={1254.f*(1.f-f),0.f,1254.f*f,1254.f};
-                    edge={float(px+16-amount),float(py),float(amount),16.f};
+                    edge={float(px+SANDBOX_TILE-amount),float(py),float(amount),float(SANDBOX_TILE)};
                 }else if(side==2){ // grass protrudes upward from bottom edge
                     src={0.f,1254.f*(1.f-f),1254.f,1254.f*f};
-                    edge={float(px),float(py+16-amount),16.f,float(amount)};
+                    edge={float(px),float(py+SANDBOX_TILE-amount),float(SANDBOX_TILE),float(amount)};
                 }else{ // grass protrudes right from left edge
                     src={0.f,0.f,1254.f*f,1254.f};
-                    edge={float(px),float(py),float(amount),16.f};
+                    edge={float(px),float(py),float(amount),float(SANDBOX_TILE)};
                 }
                 SDL_RenderTexture(r,art.sandboxGrass,&src,&edge);
             };
@@ -194,10 +194,10 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
             const uint32_t hRight=sandboxNoise(tx+1,ty,w.sandboxSeed^0x52U);
             const uint32_t hBottom=sandboxNoise(tx,ty+1,w.sandboxSeed^0x53U);
             const uint32_t hLeft=sandboxNoise(tx-1,ty,w.sandboxSeed^0x54U);
-            if(nTop==0)fringe(0,3+int(hTop%4U));
-            if(nRight==0)fringe(1,3+int(hRight%4U));
-            if(nBottom==0)fringe(2,3+int(hBottom%4U));
-            if(nLeft==0)fringe(3,3+int(hLeft%4U));
+            if(nTop==0)fringe(0,6+int(hTop%7U));
+            if(nRight==0)fringe(1,6+int(hRight%7U));
+            if(nBottom==0)fringe(2,6+int(hBottom%7U));
+            if(nLeft==0)fringe(3,6+int(hLeft%7U));
         }
     }
 }
