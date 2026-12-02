@@ -165,20 +165,40 @@ SandboxChunk& ensureSandboxChunk(World& w,int cx,int cy){
     auto it=w.sandboxChunks.find(key);
     if(it!=w.sandboxChunks.end())return it->second;
     SandboxChunk chunk;
+    auto smooth01=[](float t){return t*t*(3.f-2.f*t);};
+    auto valueNoise=[&](float fx,float fy)->float{
+        const int ix=int(std::floor(fx)),iy=int(std::floor(fy));
+        const float tx=smooth01(fx-float(ix)),ty=smooth01(fy-float(iy));
+        auto sample=[&](int x,int y){
+            return float(sandboxNoise(x,y,w.sandboxSeed^0xA53U))/float(0xffffffffU);
+        };
+        const float a=sample(ix,iy),b=sample(ix+1,iy);
+        const float c=sample(ix,iy+1),d=sample(ix+1,iy+1);
+        const float top=a+(b-a)*tx,bot=c+(d-c)*tx;
+        return top+(bot-top)*ty;
+    };
+    auto terrainField=[&](int wx,int wy)->float{
+        // Multi-scale interpolated noise produces connected, organic regions
+        // instead of the rectangular blocks caused by integer-divided hashes.
+        const float broad=valueNoise(float(wx)/15.f,float(wy)/15.f);
+        const float detail=valueNoise(float(wx)/6.f+31.f,float(wy)/6.f-17.f);
+        const float fine=valueNoise(float(wx)/2.8f-13.f,float(wy)/2.8f+23.f);
+        return broad*.68f+detail*.24f+fine*.08f;
+    };
     auto rawTerrain=[&](int wx,int wy)->uint8_t{
-        const uint32_t broad=sandboxNoise(wx/12,wy/12,w.sandboxSeed^0xA53U)%100U;
-        if(broad<19U)return 1;       // dirt
-        if(broad>=19U&&broad<29U)return 2; // sand
-        return 0;                   // grass
+        const float v=terrainField(wx,wy);
+        if(v<.105f)return 2;       // sand
+        if(v<.31f)return 1;        // dirt
+        return 0;                  // grass
     };
     for(int y=0;y<SANDBOX_CHUNK_TILES;y++)for(int x=0;x<SANDBOX_CHUNK_TILES;x++){
         const int wx=cx*SANDBOX_CHUNK_TILES+x,wy=cy*SANDBOX_CHUNK_TILES+y;
-        // 3x3 weighted vote softens noisy one-cell speckles while retaining
-        // irregular, connected patches. All samples are deterministic across chunks.
+        // Majority filtering rounds jagged one-cell noise without creating
+        // visible straight chunk seams; neighbours use world coordinates.
         int votes[3]={0,0,0};
         for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
             const uint8_t t=rawTerrain(wx+ox,wy+oy);
-            votes[t]+=(ox==0&&oy==0)?3:1;
+            votes[t]+=(ox==0&&oy==0)?2:1;
         }
         uint8_t tile=0;
         if(votes[1]>votes[tile])tile=1;
