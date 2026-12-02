@@ -173,6 +173,7 @@ struct World {
     Vec2 sandboxCamera{};
     bool axeHoldActive=false;
     bool axeHitThisHold=false;
+    bool axeHasTarget=false;
     int axeTargetCellX=0,axeTargetCellY=0;
     float axeChargeTimer=0.f;
     float axeSwingTimer=0.f;
