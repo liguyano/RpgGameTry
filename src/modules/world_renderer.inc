@@ -255,19 +255,41 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
             const uint32_t h0=sandboxNoise(tx,ty,w.sandboxSeed^0xCA11U);
             const uint32_t h1=sandboxNoise(tx+71,ty-29,w.sandboxSeed^0xCA12U);
 
-            // Grass clumps: several blade heights and alternating greens.
-            if(grassDensity>.39f && h0%100U<unsigned(18.f+grassDensity*48.f)){
-                const int gx=px+place(h0,2,12),gy=py+place(h0>>3,2,13);
-                const int heightA=5+int((h0>>20)%5U);
-                rect(r,gx,gy+heightA-3,2,3,39,91,30);
-                rect(r,gx+2,gy+heightA/2,2,heightA/2+2,48,111,35);
-                rect(r,gx+4,gy,2,heightA+1,62,132,43);
-                rect(r,gx+6,gy+heightA/3,2,heightA-heightA/3,48,111,35);
-                rect(r,gx+8,gy+heightA-4,2,4,39,91,30);
-                rect(r,gx+4,gy,2,2,145,190,76);
-                if(h1%3U==0U){
-                    rect(r,gx+11,gy+3,2,5,76,145,48);
-                    rect(r,gx-2,gy+5,2,4,53,119,38);
+            // Fine procedural grass: several compact tufts per tile, each
+            // built from individually angled blades rather than chunky blocks.
+            // All positions come from world-coordinate hashes, so the detail
+            // stays stable while the camera moves.
+            if(grassDensity>.35f){
+                const int tuftCount=1+int(grassDensity*3.f);
+                for(int tuft=0;tuft<tuftCount;tuft++){
+                    const uint32_t th=sandboxNoise(tx*19+tuft*23+3,
+                                                   ty*17-tuft*13+7,
+                                                   w.sandboxSeed^0x6A55U);
+                    if((th%100U)>unsigned(22.f+grassDensity*52.f))continue;
+                    const int gx=px+place(th,4,12);
+                    const int gy=py+place(th>>5,5,12);
+                    const int blades=6+int((th>>20)%5U);
+                    // A soft dark base gives the individual blades a shared root.
+                    rect(r,gx+2,gy+8,7,2,43,91,32);
+                    for(int b=0;b<blades;b++){
+                        const uint32_t bh=sandboxNoise(tx*97+tuft*31+b*7,
+                                                       ty*89-tuft*17+b*11,
+                                                       w.sandboxSeed^0x71B3U);
+                        const int bx=gx+int(bh%11U);
+                        const int height=4+int((bh>>8)%7U);
+                        const int lean=int((bh>>16)%5U)-2;
+                        const int tipX=std::clamp(bx+lean,gx-1,gx+12);
+                        const int tipY=gy+9-height;
+                        const Uint8 darkG=Uint8(91+((bh>>24)%24U));
+                        const Uint8 midG=Uint8(119+((bh>>27)%30U));
+                        // Dark edge, richer blade body, then a tiny sunlit tip.
+                        line(r,bx+1,gy+9,tipX+1,tipY+1,35,83,29);
+                        line(r,bx,gy+9,tipX,tipY,43,darkG,31);
+                        if((bh&3U)!=0U)
+                            line(r,bx,gy+7,tipX,tipY+1,58,midG,39);
+                        if((bh&7U)==0U)
+                            rect(r,tipX,tipY,1,1,153,190,83);
+                    }
                 }
             }
 
