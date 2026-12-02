@@ -396,8 +396,10 @@ int main(int argc,char** argv){
 
         }
         const int activeItem=world.quickSlots[size_t(world.quickSelected)];
-        if(world.scene==Scene::SANDBOX)
+        if(world.scene==Scene::SANDBOX){
             drawSandboxTrees(renderer,world,art,true);
+            drawWoodDrops(renderer,art,world,stepCamera);
+        }
         // Weapon ID 2 is the battle axe in every scene: never route it through
         // the generic sword sweep. Its own six-frame sheet is drawn directly.
         if(activeItem==2)
@@ -429,7 +431,7 @@ int main(int argc,char** argv){
         if(world.inventoryOpen)drawInventory(renderer,world,art);
         else if(world.shopMenu)drawShopMenu(renderer,world,art);
         else if(world.dialogue.empty())drawQuickbar(renderer,world,art);
-        if(world.scene==Scene::SANDBOX){
+        if(world.scene==Scene::SANDBOX && world.quickSlots[size_t(world.quickSelected)]==2){
             drawAxeChargeHud(renderer,world);
             if(world.sandboxActionMessageTimer>0.f)
                 fillText(renderer,world.sandboxActionMessage,350,466,2,246,224,174);
