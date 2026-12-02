@@ -807,6 +807,9 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
                  <<result.skeletalAtlases[size_t(facing)].components<<"\\n";
     }
 
+    result.oakTree=loadArt(renderer,"oak_tree.png");
+    if(result.oakTree)SDL_SetTextureBlendMode(result.oakTree,SDL_BLENDMODE_BLEND);
+    else std::cerr<<"oak_tree.png missing; procedural sandbox trees disabled\\n";
     loadVillageProps(renderer,result);
     loadVillagerFrames(renderer,result);
     result.uiAtlas=loadArt(renderer,"ui.png");
@@ -848,7 +851,7 @@ void drawBackground(SDL_Renderer* r,SDL_Texture* art){
     SDL_RenderTexture(r,art,nullptr,&dst);
 }
 void destroyArtAssets(ArtAssets& art){
-    for(SDL_Texture* t:{art.home,art.village,art.outskirts,
+    for(SDL_Texture* t:{art.home,art.village,art.outskirts,art.oakTree,
                        art.hero,art.father,art.mother,art.lily})
         if(t)SDL_DestroyTexture(t);
     for(SDL_Texture* t:art.familyFrames)
