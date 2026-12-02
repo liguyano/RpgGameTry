@@ -13,7 +13,7 @@ constexpr int SHEET_ROW[DIRECTIONS]={4,5,6,7,0,1,2,3};
 struct Band {float top,bottom;};
 constexpr Band HERO_ROWS[DIRECTIONS]={
     {8.f,158.f},{163.f,309.f},{315.f,461.f},{469.f,606.f},
-    {609.f,747.f},{751.f,881.f},{882.f,1017.f},{1020.f,1166.f}
+    {609.f,747.f},{748.f,878.f},{882.f,1017.f},{1020.f,1166.f}
 };
 constexpr float HERO_CENTER[POSES]={
     172.f,305.f,427.f,554.f,678.f,803.f,927.f,1050.f,1169.f,1284.f
@@ -22,7 +22,7 @@ constexpr float HERO_CENTER[POSES]={
 constexpr float ARMOR_REF_W=1341.f, ARMOR_REF_H=1173.f;
 constexpr Band ARMOR_ROWS[DIRECTIONS]={
     {8.f,158.f},{163.f,309.f},{310.f,460.f},{467.f,609.f},
-    {610.f,750.f},{750.f,890.f},{890.f,1020.f},{1020.f,1160.f}
+    {610.f,750.f},{747.f,887.f},{890.f,1020.f},{1020.f,1160.f}
 };
 constexpr float ARMOR_CENTER[POSES]={
     173.f,304.f,430.f,554.f,679.f,801.f,924.f,1046.f,1164.f,1279.f
