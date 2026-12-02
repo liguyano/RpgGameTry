@@ -331,11 +331,17 @@ void update(World& w,const bool* keys,float dt){
     }
     // Wood is collected automatically when the player walks close to it.
     for(auto it=w.woodDrops.begin();it!=w.woodDrops.end();){
-        if(game::distanceSquared(w.hero.pos,it->pos)<=34.f*34.f){
+        if(game::distanceSquared(w.hero.pos,it->pos)<=48.f*48.f){
             const int remaining=it->amount;
-            if(equipment::addToBag(w.bag,w.bagCount,equipment::WOOD_ID,remaining))
+            if(equipment::addToBag(w.bag,w.bagCount,equipment::WOOD_ID,remaining)){
+                w.sandboxActionMessage="WOOD +" + std::to_string(remaining) + "  (BACKPACK)";
+                w.sandboxActionMessageTimer=1.6f;
                 it=w.woodDrops.erase(it);
-            else ++it;
+            }else{
+                w.sandboxActionMessage="BACKPACK FULL";
+                w.sandboxActionMessageTimer=1.6f;
+                ++it;
+            }
         }else ++it;
     }
     if(!w.dialogue.empty()){
