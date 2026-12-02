@@ -297,8 +297,8 @@ void update(World& w,const bool* keys,float dt){
     w.sandboxActionMessageTimer=std::max(0.f,w.sandboxActionMessageTimer-dt);
     if(w.axeHoldActive && !w.axeHitThisHold &&
        (w.scene==Scene::SANDBOX || w.scene==Scene::VILLAGE)){
-        w.axeChargeTimer=std::min(3.f,w.axeChargeTimer+dt);
-        if(w.axeChargeTimer>=3.f){
+        w.axeChargeTimer=std::min(2.f,w.axeChargeTimer+dt);
+        if(w.axeChargeTimer>=2.f){
             // One fully charged swing can damage one tree, but swinging itself
             // never requires a tree target.
             w.axeHitThisHold=true;
