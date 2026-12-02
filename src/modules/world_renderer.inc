@@ -161,23 +161,9 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
             rect(r,px,py,SANDBOX_TILE,SANDBOX_TILE,
                  Uint8(std::min(255,rr+v)),Uint8(std::min(255,gg+v)),Uint8(std::min(255,bb+v)));
         }
-        // Lightweight edge feathering for the first 16px transition test:
-        // soften only the seam-facing 2px strip when a neighbouring material differs.
-        const uint8_t right=sandboxTileAt(w,tx+1,ty),down=sandboxTileAt(w,tx,ty+1);
-        if(right!=type){
-            color(r, type==0?93:type==1?145:218,
-                    type==0?151:type==1?99:193,
-                    type==0?65:type==1?68:132,72);
-            SDL_FRect feather{float(px+SANDBOX_TILE-2),float(py),2.f,float(SANDBOX_TILE)};
-            SDL_RenderFillRect(r,&feather);
-        }
-        if(down!=type){
-            color(r, type==0?93:type==1?145:218,
-                    type==0?151:type==1?99:193,
-                    type==0?65:type==1?68:132,58);
-            SDL_FRect feather{float(px),float(py+SANDBOX_TILE-2),float(SANDBOX_TILE),2.f};
-            SDL_RenderFillRect(r,&feather);
-        }
+        // No artificial 2px tint strips: terrain boundaries are shaped by
+        // the continuous world-space noise field and neighbourhood filter.
+        // True painted edge transitions will be added with dedicated autotile art.
     }
 }
 void drawMap(SDL_Renderer* r,float time){
