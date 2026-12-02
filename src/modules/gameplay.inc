@@ -65,16 +65,16 @@ bool beginAxeChop(World& w,float screenX,float screenY){
     const int cellY=int(std::floor(double(tileY)/7.0));
     float best=1.0e30f;
     Vec2 targetBase{};
-    for(int cy=cellY-2;cy<=cellY+2;cy++)for(int cx=cellX-2;cx<=cellX+2;cx++){
+    for(int cy=cellY-3;cy<=cellY+3;cy++)for(int cx=cellX-3;cx<=cellX+3;cx++){
         Vec2 base;
         if(!sandboxTreePosition(w,cx,cy,base)||sandboxTreeRemoved(w,cx,cy))continue;
-        if(click.x<base.x-75.f||click.x>base.x+75.f||
-           click.y<base.y-137.f||click.y>base.y)continue;
+        if(click.x<base.x-115.f||click.x>base.x+115.f||
+           click.y<base.y-185.f||click.y>base.y+24.f)continue;
         const float dx=click.x-base.x,dy=click.y-(base.y-68.f);
         const float distance=dx*dx+dy*dy;
         if(distance<best){best=distance;w.axeTargetCellX=cx;w.axeTargetCellY=cy;targetBase=base;w.axeHasTarget=true;}
     }
-    if(w.axeHasTarget && game::distanceSquared(w.hero.pos,targetBase)<=125.f*125.f)
+    if(w.axeHasTarget && game::distanceSquared(w.hero.pos,targetBase)<=220.f*220.f)
         w.hero.facing=normalized({targetBase.x-w.hero.pos.x,targetBase.y-w.hero.pos.y});
     else
         faceHeroToScreen(w,screenX,screenY);
@@ -296,7 +296,7 @@ void update(World& w,const bool* keys,float dt){
             if(w.axeHasTarget && w.scene==Scene::SANDBOX){
                 Vec2 base{};
                 if(sandboxTreePosition(w,w.axeTargetCellX,w.axeTargetCellY,base) &&
-                   game::distanceSquared(w.hero.pos,base)<=125.f*125.f){
+                   game::distanceSquared(w.hero.pos,base)<=220.f*220.f){
                     auto& tree=sandboxTreeState(w,w.axeTargetCellX,w.axeTargetCellY);
                     if(!tree.felled && tree.hits<3){
                         ++tree.hits;
