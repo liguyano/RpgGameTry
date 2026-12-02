@@ -298,7 +298,7 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
                 const int sx=px+place(h1,1,2),sy=py+place(h1>>5,1,2);
                 rect(r,sx,sy,2,2,194,190,91);
             }
-        }        }else if(type==1){
+        }else if(type==1){
             // A few small, subdued pebbles embedded in the soil.
             if(decor%7U==0U){
                 const int sx=px+4+int((decor>>8)%uint32_t(std::max(1,SANDBOX_TILE-10)));
