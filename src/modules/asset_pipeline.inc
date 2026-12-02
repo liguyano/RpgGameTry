@@ -814,18 +814,13 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.goblinAtlas=loadCombatAtlas(renderer,"goblin.png");
     result.swordAtlas=loadCombatAtlas(renderer,"sword_attack.png");
     result.bowAtlas=loadArt(renderer,"bow_arraw.png");
-    // The sandbox sheet has a black matte and non-uniform gutters.
-    // Load it unchanged; the renderer samples only the measured tile rectangles.
-    result.sandboxTileset=loadArt(renderer,"grass_dirt_stone_sand.png");
-    if(result.sandboxTileset){
-        SDL_SetTextureBlendMode(result.sandboxTileset,SDL_BLENDMODE_BLEND);
-        float tw=0.f,th=0.f;
-        SDL_GetTextureSize(result.sandboxTileset,&tw,&th);
-        std::cerr<<"Sandbox tileset loaded: grass_dirt_stone_sand.png "
-                 <<int(tw)<<"x"<<int(th)<<" (4x4 atlas)\\n";
-    }else{
-        std::cerr<<"Sandbox tileset NOT loaded: assets/grass_dirt_stone_sand.png\\n";
-    }
+    // Independent seamless sandbox ground textures (1254x1254 source images).
+    result.sandboxGrass=loadArt(renderer,"grass.png");
+    result.sandboxDirt=loadArt(renderer,"dirt.png");
+    if(result.sandboxGrass)SDL_SetTextureScaleMode(result.sandboxGrass,SDL_SCALEMODE_NEAREST);
+    if(result.sandboxDirt)SDL_SetTextureScaleMode(result.sandboxDirt,SDL_SCALEMODE_NEAREST);
+    std::cerr<<"Sandbox ground textures: grass "<<(result.sandboxGrass?"loaded":"MISSING")
+             <<", dirt "<<(result.sandboxDirt?"loaded":"MISSING")<<"\\n";
     if(!result.bowAtlas)std::cerr<<"bow_arraw.png missing; bow animation disabled\\n";
     result.tunicAtlas=loadTunicAtlas(renderer);
     result.shopBackground=loadArt(renderer,"shopback.png");
@@ -872,6 +867,8 @@ void destroyArtAssets(ArtAssets& art){
     if(art.swordAtlas)SDL_DestroyTexture(art.swordAtlas);
     if(art.bowAtlas)SDL_DestroyTexture(art.bowAtlas);
     if(art.sandboxTileset)SDL_DestroyTexture(art.sandboxTileset);
+    if(art.sandboxGrass)SDL_DestroyTexture(art.sandboxGrass);
+    if(art.sandboxDirt)SDL_DestroyTexture(art.sandboxDirt);
     if(art.tunicAtlas)SDL_DestroyTexture(art.tunicAtlas);
     if(art.heroParts)SDL_DestroyTexture(art.heroParts);
     if(art.heroArmor)SDL_DestroyTexture(art.heroArmor);
