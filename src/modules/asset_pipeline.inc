@@ -814,7 +814,7 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     if(result.axeSwing){
         float axeW=0.f,axeH=0.f;
         SDL_GetTextureSize(result.axeSwing,&axeW,&axeH);
-        std::cerr<<"Axe swing sheet loaded: aex_wave.png ("<<int(axeW)<<"x"<<int(axeH)<<")\\n";
+        std::cerr<<"Axe swing sheet loaded: axe_wave.png ("<<int(axeW)<<"x"<<int(axeH)<<")\\n";
     }
     for(SDL_Texture* texture:{result.oakTree,result.oakTreeShake,result.axeSwing,result.wood})
         if(texture)SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
