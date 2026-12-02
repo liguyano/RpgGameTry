@@ -389,14 +389,17 @@ int main(int argc,char** argv){
             }
 
         }
-        if(world.scene==Scene::SANDBOX){
-            drawAxeSwing(renderer,art,world,heroScreen);
-            drawSandboxTrees(renderer,world,art,true);
-        }
         const int activeItem=world.quickSlots[size_t(world.quickSelected)];
-        if(activeItem>0 && equipment::item(activeItem).slot==0 && activeItem!=3)
+        if(world.scene==Scene::SANDBOX){
+            // The axe has its own sprite animation; do not also render the
+            // generic sword-sweep effect for weapon-slot item ID 2.
+            drawSandboxTrees(renderer,world,art,true);
+            if(activeItem==2)
+                drawAxeSwing(renderer,art,world,heroScreen);
+        }else if(activeItem>0 && equipment::item(activeItem).slot==0 && activeItem!=3){
             drawSwordSwing(renderer,art,heroScreen,
                            world.hero.facing,world.hero.slashTimer,activeItem);
+        }
         drawArrowProjectiles(renderer,art,world.arrows,stepCamera);
         if(world.hero.bowCharging)
             drawBowCharge(renderer,art,heroScreen,world.hero.facing,
