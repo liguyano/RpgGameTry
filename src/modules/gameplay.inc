@@ -298,7 +298,7 @@ void update(World& w,const bool* keys,float dt){
                 if(tree.hits>=3)tree.felled=true;
                 w.axeSwingTimer=.48f;
                 w.axeHitThisHold=true;
-                w.sandboxActionMessage=tree.hits>=3?"TREE FELLED":"TREE HIT  "+std::to_string(tree.hits)+"/3";
+                w.sandboxActionMessage=tree.hits>=3?std::string("TREE FELLED"):(std::string("TREE HIT  ")+std::to_string(tree.hits)+"/3");
                 w.sandboxActionMessageTimer=1.4f;
             }else{
                 w.axeHitThisHold=true;
