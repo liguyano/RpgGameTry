@@ -143,13 +143,31 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
     const int maxY=int(std::floor((camY+HEIGHT)/float(SANDBOX_TILE)))+2;
     const int c0x=int(std::floor(double(minX)/7.0)),c0y=int(std::floor(double(minY)/7.0));
     const int c1x=int(std::floor(double(maxX)/7.0)),c1y=int(std::floor(double(maxY)/7.0));
+    // oak_tree.png is 1312x1199. Keep its bottom grass patch behind the hero,
+    // while depth-sorting the trunk and canopy normally. Collision is unchanged.
+    constexpr float tw=150.f,th=137.f;
+    constexpr float sourceW=1312.f,sourceH=1199.f;
+    constexpr float grassSourceH=122.f;
+    constexpr float bodySourceH=sourceH-grassSourceH;
+    constexpr float grassScreenH=th*(grassSourceH/sourceH);
+    const SDL_FRect bodySrc{0.f,0.f,sourceW,bodySourceH};
+    const SDL_FRect grassSrc{0.f,bodySourceH,sourceW,grassSourceH};
     for(int cy=c0y;cy<=c1y;cy++)for(int cx=c0x;cx<=c1x;cx++){
         Vec2 base;if(!sandboxTreePosition(w,cx,cy,base))continue;
-        if((base.y>w.hero.pos.y)!=foreground)continue;
-        constexpr float tw=150.f,th=137.f;
-        SDL_FRect dst{base.x-tw*.5f-camX,base.y-th-camY,tw,th};
+        const SDL_FRect dst{base.x-tw*.5f-camX,base.y-th-camY,tw,th};
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
-        SDL_RenderTexture(r,art.oakTree,nullptr,&dst);
+
+        // The small grass/ground strip is always drawn before the hero.
+        if(!foreground){
+            const SDL_FRect grassDst{dst.x,dst.y+th-grassScreenH,tw,grassScreenH};
+            SDL_RenderTexture(r,art.oakTree,&grassSrc,&grassDst);
+        }
+
+        // Only the trunk and canopy participate in front/behind sorting.
+        const bool treeInFront=base.y>w.hero.pos.y;
+        if(treeInFront!=foreground)continue;
+        const SDL_FRect bodyDst{dst.x,dst.y,tw,th-grassScreenH};
+        SDL_RenderTexture(r,art.oakTree,&bodySrc,&bodyDst);
     }
 }
 void drawTree(SDL_Renderer* r,int x,int y,uint32_t seed){
