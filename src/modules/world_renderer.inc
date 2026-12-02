@@ -139,7 +139,7 @@ void drawHouse(SDL_Renderer* r,int x,int y,int w,int h,bool tavern){
         fillText(r,"INN",x+w/2-12,y+27,2,242,212,132);
     }
 }
-void renderSandboxChunk(SDL_Renderer* r,World& w,int chunkX,int chunkY){
+void renderSandboxChunk(SDL_Renderer* r,World& w,int chunkX,int chunkY,int offsetX=0,int offsetY=0){
     // Render in stable chunk-local coordinates so the result can be cached.
 
     auto smooth=[](float t){return t*t*(3.f-2.f*t);};
@@ -161,8 +161,8 @@ void renderSandboxChunk(SDL_Renderer* r,World& w,int chunkX,int chunkY){
     const int maxY=minY+SANDBOX_CHUNK_TILES-1;
     for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
         const uint8_t type=sandboxTileAt(w,tx,ty);
-        const int px=(tx-minX)*SANDBOX_TILE;
-        const int py=(ty-minY)*SANDBOX_TILE;
+        const int px=(tx-minX)*SANDBOX_TILE+offsetX;
+        const int py=(ty-minY)*SANDBOX_TILE+offsetY;
 
         // Paint each terrain from colour fields and deterministic noise.
         // 8px patches keep the look pixel-art-like without loading any PNG.
@@ -456,7 +456,7 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
             SDL_RenderTexture(r,texture,nullptr,&dst);
         }else{
             // Fallback for renderers without target-texture support.
-            renderSandboxChunk(r,w,cx,cy);
+            renderSandboxChunk(r,w,cx,cy,int(std::floor(dx)),int(std::floor(dy)));
         }
     }
 }
