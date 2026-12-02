@@ -147,17 +147,21 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
     const int maxY=minY+HEIGHT/SANDBOX_TILE+3;
     float atlasW=0.f,atlasH=0.f;
     if(art.sandboxTileset)SDL_GetTextureSize(art.sandboxTileset,&atlasW,&atlasH);
-    const float cellW=atlasW/4.f,cellH=atlasH/4.f;
+    // Measured directly from the supplied 1536x1024 image.
+    // The four clean base tiles occupy row 1; columns are NOT equal-width
+    // cells because the sheet includes variable black gutters and margins.
+    static constexpr SDL_FRect tileSrc[4]={
+        {232.f,10.f,260.f,256.f},   // grass
+        {504.f,10.f,258.f,256.f},   // dirt
+        {774.f,10.f,258.f,256.f},   // stone
+        {1044.f,10.f,260.f,256.f}  // sand
+    };
     for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
         const uint8_t type=sandboxTileAt(w,tx,ty);
         const int px=int(std::floor(tx*SANDBOX_TILE-camX));
         const int py=int(std::floor(ty*SANDBOX_TILE-camY));
-        if(art.sandboxTileset && atlasW>=4.f && atlasH>=4.f){
-            // The uploaded atlas is arranged in four columns by four rows:
-            // row 1 contains the four clean base tiles in grass/dirt/stone/sand order.
-            const float insetX=cellW*.035f,insetY=cellH*.035f;
-            const SDL_FRect src{float(type%4)*cellW+insetX,
-                                insetY,cellW-2.f*insetX,cellH-2.f*insetY};
+        if(art.sandboxTileset && atlasW>=1304.f && atlasH>=266.f){
+            const SDL_FRect src=tileSrc[size_t(type%4)];
             const SDL_FRect dst{float(px),float(py),float(SANDBOX_TILE),float(SANDBOX_TILE)};
             SDL_RenderTexture(r,art.sandboxTileset,&src,&dst);
         }else{
