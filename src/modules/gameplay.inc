@@ -35,6 +35,12 @@ void faceHeroToScreen(World& w,float screenX,float screenY){
     if(w.scene==Scene::VILLAGE && w.largeVillage){
         const Vec2 camera=village::camera(w.hero.pos);
         heroScreen.x-=camera.x;heroScreen.y-=camera.y;
+    }else if(w.scene==Scene::SANDBOX){
+        // Sandbox camera follows the hero and keeps them at screen center.
+        // Convert the hero's world position to that same screen-space origin
+        // before comparing it with the mouse cursor.
+        heroScreen.x=WIDTH/2.f;
+        heroScreen.y=HEIGHT/2.f;
     }
     const Vec2 toward{screenX-heroScreen.x,screenY-heroScreen.y};
     if(game::distanceSquared({0.f,0.f},toward)>16.f)
