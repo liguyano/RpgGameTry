@@ -13,7 +13,7 @@ struct Item {
     int heal;        // health restored when consumed; 0 means not a health item
     bool consumable;
 };
-inline constexpr std::array<Item,19> ITEMS{{
+inline constexpr std::array<Item,20> ITEMS{{
     {"EMPTY",0,0,-1,0,0,0,false},
     {"IRON SWORD",0,0,0,8,0,0,false},
     {"BATTLE AXE",1,0,0,11,0,0,false},
