@@ -212,7 +212,7 @@ void drawAxeSwing(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 heroS
     // cells derived from the actual loaded texture dimensions; the old
     // per-frame crop coordinates belonged to the previous sprite sheet.
     constexpr int frames=6;
-    const int frame=std::clamp(int(std::clamp(w.axeChargeTimer/3.f,0.f,1.f)*frames),0,frames-1);
+    const int frame=std::clamp(int(std::clamp(w.axeChargeTimer/2.f,0.f,1.f)*frames),0,frames-1);
     const float left=std::floor(float(frame)*textureW/frames);
     const float right=std::floor(float(frame+1)*textureW/frames);
     const SDL_FRect src{left+2.f,0.f,std::max(1.f,right-left-4.f),textureH};
@@ -235,10 +235,10 @@ void drawWoodDrops(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 came
 }
 void drawAxeChargeHud(SDL_Renderer* r,const World& w){
     constexpr float width=180.f,height=9.f,x=390.f,y=492.f;
-    fillText(r,"CHOP CHARGE  "+std::to_string(std::min(3,int(w.axeChargeTimer)))+"/3s",
+    fillText(r,"CHOP CHARGE  "+std::to_string(std::min(2,int(w.axeChargeTimer)))+"/2s",
              int(x),int(y-22.f),2,246,224,174);
     rect(r,int(x),int(y),int(width),int(height),35,30,24);
-    rect(r,int(x+1),int(y+1),int((width-2.f)*std::clamp(w.axeChargeTimer/3.f,0.f,1.f)),
+    rect(r,int(x+1),int(y+1),int((width-2.f)*std::clamp(w.axeChargeTimer/2.f,0.f,1.f)),
          int(height-2.f),203,151,66);
 }
 
