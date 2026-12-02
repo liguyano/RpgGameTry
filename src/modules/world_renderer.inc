@@ -150,21 +150,33 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
         const int px=int(std::floor(tx*SANDBOX_TILE-camX));
         const int py=int(std::floor(ty*SANDBOX_TILE-camY));
         const SDL_FRect dst{float(px),float(py),float(SANDBOX_TILE),float(SANDBOX_TILE)};
-        SDL_Texture* tileTexture=nullptr;
-        if(type==0)tileTexture=art.sandboxGrass;
-        else if(type==1)tileTexture=art.sandboxDirt;
-        // Stone and sand get simple temporary fills until their standalone
-        // textures are added; grass and dirt always use their own PNG files.
-        if(tileTexture){
-            SDL_RenderTexture(r,tileTexture,nullptr,&dst);
-        }else{
+        SDL_Texture* tex=type==0?art.sandboxGrass:(type==1?art.sandboxDirt:art.sandboxSand);
+        if(tex)SDL_RenderTexture(r,tex,nullptr,&dst);
+        else {
             const uint32_t n=sandboxNoise(tx,ty,w.sandboxSeed);
-            int rr=type==0?65:type==1?126:type==2?105:205;
-            int gg=type==0?128:type==1?83:type==2?108:181;
-            int bb=type==0?62:type==1?55:type==2?112:119;
+            const int rr=type==0?65:(type==1?126:205);
+            const int gg=type==0?128:(type==1?83:181);
+            const int bb=type==0?62:(type==1?55:119);
             const int v=int(n%7U);
             rect(r,px,py,SANDBOX_TILE,SANDBOX_TILE,
                  Uint8(std::min(255,rr+v)),Uint8(std::min(255,gg+v)),Uint8(std::min(255,bb+v)));
+        }
+        // Lightweight edge feathering for the first 16px transition test:
+        // soften only the seam-facing 2px strip when a neighbouring material differs.
+        const uint8_t right=sandboxTileAt(w,tx+1,ty),down=sandboxTileAt(w,tx,ty+1);
+        if(right!=type){
+            color(r, type==0?93:type==1?145:218,
+                    type==0?151:type==1?99:193,
+                    type==0?65:type==1?68:132,72);
+            SDL_FRect feather{float(px+SANDBOX_TILE-2),float(py),2.f,float(SANDBOX_TILE)};
+            SDL_RenderFillRect(r,&feather);
+        }
+        if(down!=type){
+            color(r, type==0?93:type==1?145:218,
+                    type==0?151:type==1?99:193,
+                    type==0?65:type==1?68:132,58);
+            SDL_FRect feather{float(px),float(py+SANDBOX_TILE-2),float(SANDBOX_TILE),2.f};
+            SDL_RenderFillRect(r,&feather);
         }
     }
 }
