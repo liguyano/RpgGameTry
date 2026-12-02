@@ -549,6 +549,7 @@ void renderSandboxChunk(SDL_Renderer* r,World& w,int chunkX,int chunkY,int offse
         }
     }
 }
+void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art);
 void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
     (void)art;
     // Cache completed 1024x1024 ground chunks as renderer target textures.
