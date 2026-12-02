@@ -178,12 +178,20 @@ SandboxChunk& ensureSandboxChunk(World& w,int cx,int cy){
         return top+(bot-top)*ty;
     };
     auto terrainField=[&](int wx,int wy)->float{
-        // Multi-scale interpolated noise produces connected, organic regions
-        // instead of the rectangular blocks caused by integer-divided hashes.
-        const float broad=valueNoise(float(wx)/15.f,float(wy)/15.f);
-        const float detail=valueNoise(float(wx)/6.f+31.f,float(wy)/6.f-17.f);
-        const float fine=valueNoise(float(wx)/2.8f-13.f,float(wy)/2.8f+23.f);
-        return broad*.68f+detail*.24f+fine*.08f;
+        // Domain warping bends the large-scale terrain contours before
+        // evaluating the material field. Offsets are sampled in world space,
+        // so neighbouring chunks produce exactly matching border values.
+        const float x=float(wx),y=float(wy);
+        const float warpX=valueNoise(x/10.f+47.f,y/10.f-29.f)-.5f;
+        const float warpY=valueNoise(x/10.f-61.f,y/10.f+37.f)-.5f;
+        const float warpedX=x+warpX*4.4f; // about +/-2.2 tiles
+        const float warpedY=y+warpY*4.4f;
+        // Multi-scale noise: broad masses define biomes, medium noise bends
+        // coastlines, and a restrained fine layer adds small edge scallops.
+        const float broad=valueNoise(warpedX/15.f,warpedY/15.f);
+        const float detail=valueNoise(warpedX/5.5f+31.f,warpedY/5.5f-17.f);
+        const float fine=valueNoise(warpedX/2.8f-13.f,warpedY/2.8f+23.f);
+        return broad*.64f+detail*.27f+fine*.09f;
     };
     auto rawTerrain=[&](int wx,int wy)->uint8_t{
         const float v=terrainField(wx,wy);
