@@ -224,8 +224,7 @@ int main(int argc,char** argv){
                     else interact(world);
                 }
                 else if(ev.key.key==SDLK_SPACE){
-                    if(!(world.scene==Scene::SANDBOX &&
-                         world.quickSlots[size_t(world.quickSelected)]==2))
+                    if(world.quickSlots[size_t(world.quickSelected)]!=2)
                         attack(world);
                 }
             }
@@ -381,7 +380,7 @@ int main(int argc,char** argv){
         if(rigDrawn){
             skeletal::draw(renderer,rig,heroScreen,world.hero.moving,
                            world.hero.animationTime,
-                           world.scene==Scene::SANDBOX?0.f:world.hero.slashTimer,
+                           world.quickSlots[size_t(world.quickSelected)]==2?0.f:world.hero.slashTimer,
                            world.showCollision,rigDirection==0 || rigDirection==4,
                            art.tunicAtlas,rigDirection,world.equipped[3]==18);
         }
@@ -397,16 +396,15 @@ int main(int argc,char** argv){
 
         }
         const int activeItem=world.quickSlots[size_t(world.quickSelected)];
-        if(world.scene==Scene::SANDBOX){
-            // The axe has its own sprite animation; do not also render the
-            // generic sword-sweep effect for weapon-slot item ID 2.
+        if(world.scene==Scene::SANDBOX)
             drawSandboxTrees(renderer,world,art,true);
-            if(activeItem==2)
-                drawAxeSwing(renderer,art,world,heroScreen);
-        }else if(activeItem>0 && equipment::item(activeItem).slot==0 && activeItem!=3){
+        // Weapon ID 2 is the battle axe in every scene: never route it through
+        // the generic sword sweep. Its own six-frame sheet is drawn directly.
+        if(activeItem==2)
+            drawAxeSwing(renderer,art,world,heroScreen);
+        else if(activeItem>0 && equipment::item(activeItem).slot==0 && activeItem!=3)
             drawSwordSwing(renderer,art,heroScreen,
                            world.hero.facing,world.hero.slashTimer,activeItem);
-        }
         drawArrowProjectiles(renderer,art,world.arrows,stepCamera);
         if(world.hero.bowCharging)
             drawBowCharge(renderer,art,heroScreen,world.hero.facing,
