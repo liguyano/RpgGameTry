@@ -197,6 +197,50 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
             }
         }
 
+        // Curved grass/soil boundary: retain the full dirt/sand base,
+        // then paint an irregular grass edge in 2px strips. The edge depth
+        // varies smoothly along the border, creating rounded lobes rather
+        // than straight tile-sized steps. World-coordinate hashes keep it
+        // deterministic across camera movement and chunk boundaries.
+        if(type!=0){
+            const int sub=2;
+            auto edgeDepth=[&](int along,int side,uint32_t salt)->int{
+                const float a=float(along)/7.f;
+                const float n1=valueNoise(float((side==0||side==2)?tx*SANDBOX_TILE+along:ty*SANDBOX_TILE+along)/8.f,
+                                          float((side==0||side==2)?ty*SANDBOX_TILE:tx*SANDBOX_TILE)/8.f,
+                                          salt);
+                const float n2=valueNoise(float(tx*SANDBOX_TILE+along)/3.5f,
+                                          float(ty*SANDBOX_TILE+along)/3.5f,salt^0x5A5AU);
+                (void)a;
+                return 3+int(n1*5.f+n2*3.f);
+            };
+            auto paintEdge=[&](int side,uint8_t neighbour,uint32_t salt){
+                if(neighbour!=0)return;
+                for(int along=0;along<SANDBOX_TILE;along+=sub){
+                    const int depth=edgeDepth(along,side,salt);
+                    for(int inward=0;inward<depth;inward+=sub){
+                        int sx=px,sy=py;
+                        if(side==0){sx+=along;sy+=inward;}
+                        else if(side==1){sx+=SANDBOX_TILE-sub-inward;sy+=along;}
+                        else if(side==2){sx+=along;sy+=SANDBOX_TILE-sub-inward;}
+                        else {sx+=inward;sy+=along;}
+                        const float wx=float(tx*SANDBOX_TILE+(sx-px)+1);
+                        const float wy=float(ty*SANDBOX_TILE+(sy-py)+1);
+                        const float shade=valueNoise(wx/24.f,wy/24.f,0x713U);
+                        const int rr=78+int((shade-.5f)*24.f);
+                        const int gg=143+int((shade-.5f)*38.f);
+                        const int bb=48+int((shade-.5f)*12.f);
+                        rect(r,sx,sy,sub,sub,Uint8(std::clamp(rr,0,255)),
+                             Uint8(std::clamp(gg,0,255)),Uint8(std::clamp(bb,0,255)));
+                    }
+                }
+            };
+            paintEdge(0,sandboxTileAt(w,tx,ty-1),0xE101U);
+            paintEdge(1,sandboxTileAt(w,tx+1,ty),0xE202U);
+            paintEdge(2,sandboxTileAt(w,tx,ty+1),0xE303U);
+            paintEdge(3,sandboxTileAt(w,tx-1,ty),0xE404U);
+        }
+
         const uint32_t decor=sandboxNoise(tx,ty,w.sandboxSeed^0xB31U);
         if(type==0){
             // Sparse grass blades in small clusters, generated from tile hash.
