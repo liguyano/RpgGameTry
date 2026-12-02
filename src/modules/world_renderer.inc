@@ -609,6 +609,27 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
     }
 }
 
+void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art){
+    if(!art.grassTuft)return;
+    const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
+    const int minX=int(std::floor(camX/float(SANDBOX_TILE)))-1;
+    const int minY=int(std::floor(camY/float(SANDBOX_TILE)))-1;
+    const int maxX=int(std::floor((camX+WIDTH)/float(SANDBOX_TILE)))+1;
+    const int maxY=int(std::floor((camY+HEIGHT)/float(SANDBOX_TILE)))+1;
+    for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
+        if(sandboxTileAt(const_cast<World&>(w),tx,ty)!=0)continue;
+        const uint32_t h=sandboxNoise(tx,ty,w.sandboxSeed^0x6A455U);
+        if(h%100U>=27U)continue;
+        const float size=19.f+float((h>>24)%8U);
+        const float aspect=0.88f;
+        const float px=float(tx*SANDBOX_TILE+4+int((h>>8)%24U))-camX-size*.5f;
+        const float py=float(ty*SANDBOX_TILE+5+int((h>>16)%22U))-camY-size*aspect;
+        const SDL_FRect dst{px,py,size,size*aspect};
+        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
+        SDL_RenderTexture(r,art.grassTuft,nullptr,&dst);
+    }
+    drawSandboxGrassTufts(r,w,art);
+}
 void drawMap(SDL_Renderer* r,float time){
     rect(r,0,0,WIDTH,HEIGHT,55,102,67);
     for(int y=0;y<ROWS;y++)for(int x=0;x<COLS;x++){
