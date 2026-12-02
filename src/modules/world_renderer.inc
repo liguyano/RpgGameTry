@@ -243,55 +243,62 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
 
         const uint32_t decor=sandboxNoise(tx,ty,w.sandboxSeed^0xB31U);
         if(type==0){
-            // Procedural vegetation: sparse single tufts, taller grass clumps,
-            // and occasional white/yellow flowers. Every prop has its own
-            // world-coordinate hash, so it never flickers or changes on reload.
+            // Clustered procedural meadow: low-frequency density fields create
+            // flower-rich patches and quiet gaps instead of uniform scattering.
             auto place=[&](uint32_t h,int margin,int size){
                 return margin+int((h>>8)%uint32_t(std::max(1,SANDBOX_TILE-2*margin-size)));
             };
+            const float wx=float(tx*SANDBOX_TILE+SANDBOX_TILE/2);
+            const float wy=float(ty*SANDBOX_TILE+SANDBOX_TILE/2);
+            const float grassDensity=valueNoise(wx/92.f,wy/92.f,0xA701U);
+            const float flowerDensity=valueNoise(wx/118.f+21.f,wy/118.f-17.f,0xA702U);
+            const uint32_t h0=sandboxNoise(tx,ty,w.sandboxSeed^0xCA11U);
+            const uint32_t h1=sandboxNoise(tx+71,ty-29,w.sandboxSeed^0xCA12U);
 
-            const uint32_t grassA=sandboxNoise(tx*17+3,ty*23+5,w.sandboxSeed^0xCA11U);
-            if(grassA%5U==0U){
-                const int gx=px+place(grassA,3,9),gy=py+place(grassA>>3,4,10);
-                rect(r,gx,gy+5,2,5,39,91,30);
-                rect(r,gx+2,gy+2,2,8,48,111,35);
-                rect(r,gx+4,gy,2,10,62,132,43);
-                rect(r,gx+6,gy+3,2,7,48,111,35);
-                rect(r,gx+8,gy+5,2,5,39,91,30);
-                rect(r,gx+4,gy,2,3,145,190,76);
+            // Grass clumps: several blade heights and alternating greens.
+            if(grassDensity>.39f && h0%100U<unsigned(18.f+grassDensity*48.f)){
+                const int gx=px+place(h0,2,12),gy=py+place(h0>>3,2,13);
+                const int heightA=5+int((h0>>20)%5U);
+                rect(r,gx,gy+heightA-3,2,3,39,91,30);
+                rect(r,gx+2,gy+heightA/2,2,heightA/2+2,48,111,35);
+                rect(r,gx+4,gy,2,heightA+1,62,132,43);
+                rect(r,gx+6,gy+heightA/3,2,heightA-heightA/3,48,111,35);
+                rect(r,gx+8,gy+heightA-4,2,4,39,91,30);
+                rect(r,gx+4,gy,2,2,145,190,76);
+                if(h1%3U==0U){
+                    rect(r,gx+11,gy+3,2,5,76,145,48);
+                    rect(r,gx-2,gy+5,2,4,53,119,38);
+                }
             }
 
-            const uint32_t grassB=sandboxNoise(tx*29+7,ty*31+11,w.sandboxSeed^0xCA12U);
-            if(grassB%11U==2U){
-                const int gx=px+place(grassB,2,7),gy=py+place(grassB>>5,3,8);
-                rect(r,gx,gy+3,2,5,45,101,32);
-                rect(r,gx+3,gy,2,7,57,125,39);
-                rect(r,gx+6,gy+2,2,5,45,101,32);
-                rect(r,gx+3,gy,2,2,151,194,79);
+            // Tiny flower clusters, concentrated by a separate broad noise field.
+            if(flowerDensity>.43f){
+                const int count=1+int((flowerDensity-.43f)*5.f);
+                for(int k=0;k<count;k++){
+                    const uint32_t h=sandboxNoise(tx*13+k*17+5,ty*19-k*11+9,
+                                                   w.sandboxSeed^0xF10AU);
+                    if(h%100U>unsigned(24.f+flowerDensity*42.f))continue;
+                    const int fx=px+place(h,3,8),fy=py+place(h>>4,3,8);
+                    const bool yellow=((h>>24)&1U)!=0U;
+                    const Uint8 petalR=yellow?246:247;
+                    const Uint8 petalG=yellow?218:244;
+                    const Uint8 petalB=yellow?91:226;
+                    rect(r,fx+2,fy,2,2,petalR,petalG,petalB);
+                    rect(r,fx,fy+2,2,2,Uint8(yellow?238:240),Uint8(yellow?205:238),Uint8(yellow?65:218));
+                    rect(r,fx+4,fy+2,2,2,petalR,petalG,petalB);
+                    rect(r,fx+2,fy+4,2,2,Uint8(yellow?238:240),Uint8(yellow?205:238),Uint8(yellow?65:218));
+                    rect(r,fx+2,fy+2,2,2,yellow?184:226,yellow?132:183,yellow?42:68);
+                    rect(r,fx+3,fy+6,1,2,67,119,42);
+                }
             }
 
-            const uint32_t white=sandboxNoise(tx*37+13,ty*41+17,w.sandboxSeed^0xF10AU);
-            if(white%17U==4U){
-                const int fx=px+place(white,5,7),fy=py+place(white>>4,5,7);
-                rect(r,fx+2,fy,2,2,247,244,226);
-                rect(r,fx,fy+2,2,2,242,238,218);
-                rect(r,fx+4,fy+2,2,2,250,247,232);
-                rect(r,fx+2,fy+4,2,2,242,238,218);
-                rect(r,fx+2,fy+2,2,2,226,183,68);
-                rect(r,fx+3,fy+6,1,2,67,119,42);
+            // Very small scattered meadow specks fill the gaps without
+            // making the entire field look evenly carpeted.
+            if(flowerDensity>.34f && h1%4U==0U){
+                const int sx=px+place(h1,1,2),sy=py+place(h1>>5,1,2);
+                rect(r,sx,sy,2,2,194,190,91);
             }
-
-            const uint32_t yellow=sandboxNoise(tx*43+19,ty*47+23,w.sandboxSeed^0xD77AU);
-            if(yellow%23U==8U){
-                const int fx=px+place(yellow,5,7),fy=py+place(yellow>>4,5,7);
-                rect(r,fx+2,fy,2,2,246,220,91);
-                rect(r,fx,fy+2,2,2,239,207,65);
-                rect(r,fx+4,fy+2,2,2,250,229,112);
-                rect(r,fx+2,fy+4,2,2,239,207,65);
-                rect(r,fx+2,fy+2,2,2,184,132,42);
-                rect(r,fx+3,fy+6,1,2,67,119,42);
-            }
-        }else if(type==1){
+        }        }else if(type==1){
             // A few small, subdued pebbles embedded in the soil.
             if(decor%7U==0U){
                 const int sx=px+4+int((decor>>8)%uint32_t(std::max(1,SANDBOX_TILE-10)));
