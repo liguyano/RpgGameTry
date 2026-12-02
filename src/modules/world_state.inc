@@ -214,6 +214,7 @@ struct ArtAssets {
     SDL_Texture* village=nullptr;
     bool expandedVillage=false;
     SDL_Texture* outskirts=nullptr;
+    SDL_Texture* oakTree=nullptr;
     SDL_Texture* hero=nullptr;
     SDL_Texture* father=nullptr;
     SDL_Texture* mother=nullptr;
