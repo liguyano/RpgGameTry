@@ -273,6 +273,7 @@ int main(int argc,char** argv){
             }
         }else if(world.scene==Scene::SANDBOX){
             drawSandbox(renderer,world,art);
+            drawSandboxTrees(renderer,world,art,false);
         }else if(world.scene==Scene::VILLAGE){
             if(world.largeVillage && art.village){
                 const Vec2 camera=village::camera(world.hero.pos);
@@ -381,6 +382,8 @@ int main(int argc,char** argv){
             }
 
         }
+        if(world.scene==Scene::SANDBOX)
+            drawSandboxTrees(renderer,world,art,true);
         const int activeItem=world.quickSlots[size_t(world.quickSelected)];
         if(activeItem>0 && equipment::item(activeItem).slot==0 && activeItem!=3)
             drawSwordSwing(renderer,art,heroScreen,
