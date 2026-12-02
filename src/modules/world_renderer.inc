@@ -243,24 +243,53 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
 
         const uint32_t decor=sandboxNoise(tx,ty,w.sandboxSeed^0xB31U);
         if(type==0){
-            // Sparse grass blades in small clusters, generated from tile hash.
-            if(decor%9U==0U){
-                const int gx=px+4+int((decor>>8)%uint32_t(std::max(1,SANDBOX_TILE-13)));
-                const int gy=py+5+int((decor>>16)%uint32_t(std::max(1,SANDBOX_TILE-13)));
-                rect(r,gx,gy+3,2,5,48,105,34);
-                rect(r,gx+3,gy,2,7,54,119,37);
-                rect(r,gx+6,gy+2,2,5,48,105,34);
-                rect(r,gx+3,gy,2,2,137,181,65);
+            // Procedural vegetation: sparse single tufts, taller grass clumps,
+            // and occasional white/yellow flowers. Every prop has its own
+            // world-coordinate hash, so it never flickers or changes on reload.
+            auto place=[&](uint32_t h,int margin,int size){
+                return margin+int((h>>8)%uint32_t(std::max(1,SANDBOX_TILE-2*margin-size)));
+            };
+
+            const uint32_t grassA=sandboxNoise(tx*17+3,ty*23+5,w.sandboxSeed^0xCA11U);
+            if(grassA%5U==0U){
+                const int gx=px+place(grassA,3,9),gy=py+place(grassA>>3,4,10);
+                rect(r,gx,gy+5,2,5,39,91,30);
+                rect(r,gx+2,gy+2,2,8,48,111,35);
+                rect(r,gx+4,gy,2,10,62,132,43);
+                rect(r,gx+6,gy+3,2,7,48,111,35);
+                rect(r,gx+8,gy+5,2,5,39,91,30);
+                rect(r,gx+4,gy,2,3,145,190,76);
             }
-            // Occasional tiny yellow/white flower specks.
-            if(decor%47U==1U){
-                const int fx=px+7+int((decor>>9)%uint32_t(std::max(1,SANDBOX_TILE-14)));
-                const int fy=py+7+int((decor>>17)%uint32_t(std::max(1,SANDBOX_TILE-14)));
-                rect(r,fx+2,fy,2,2,244,231,190);
-                rect(r,fx,fy+2,2,2,239,224,174);
-                rect(r,fx+4,fy+2,2,2,245,235,204);
-                rect(r,fx+2,fy+4,2,2,239,224,174);
-                rect(r,fx+2,fy+2,2,2,220,177,63);
+
+            const uint32_t grassB=sandboxNoise(tx*29+7,ty*31+11,w.sandboxSeed^0xCA12U);
+            if(grassB%11U==2U){
+                const int gx=px+place(grassB,2,7),gy=py+place(grassB>>5,3,8);
+                rect(r,gx,gy+3,2,5,45,101,32);
+                rect(r,gx+3,gy,2,7,57,125,39);
+                rect(r,gx+6,gy+2,2,5,45,101,32);
+                rect(r,gx+3,gy,2,2,151,194,79);
+            }
+
+            const uint32_t white=sandboxNoise(tx*37+13,ty*41+17,w.sandboxSeed^0xF10AU);
+            if(white%17U==4U){
+                const int fx=px+place(white,5,7),fy=py+place(white>>4,5,7);
+                rect(r,fx+2,fy,2,2,247,244,226);
+                rect(r,fx,fy+2,2,2,242,238,218);
+                rect(r,fx+4,fy+2,2,2,250,247,232);
+                rect(r,fx+2,fy+4,2,2,242,238,218);
+                rect(r,fx+2,fy+2,2,2,226,183,68);
+                rect(r,fx+3,fy+6,1,2,67,119,42);
+            }
+
+            const uint32_t yellow=sandboxNoise(tx*43+19,ty*47+23,w.sandboxSeed^0xD77AU);
+            if(yellow%23U==8U){
+                const int fx=px+place(yellow,5,7),fy=py+place(yellow>>4,5,7);
+                rect(r,fx+2,fy,2,2,246,220,91);
+                rect(r,fx,fy+2,2,2,239,207,65);
+                rect(r,fx+4,fy+2,2,2,250,229,112);
+                rect(r,fx+2,fy+4,2,2,239,207,65);
+                rect(r,fx+2,fy+2,2,2,184,132,42);
+                rect(r,fx+3,fy+6,1,2,67,119,42);
             }
         }else if(type==1){
             // A few small, subdued pebbles embedded in the soil.
