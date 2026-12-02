@@ -817,10 +817,13 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     // Independent seamless sandbox ground textures (1254x1254 source images).
     result.sandboxGrass=loadArt(renderer,"grass.png");
     result.sandboxDirt=loadArt(renderer,"dirt.png");
+    result.sandboxSand=loadArt(renderer,"sand.png");
     if(result.sandboxGrass)SDL_SetTextureScaleMode(result.sandboxGrass,SDL_SCALEMODE_NEAREST);
     if(result.sandboxDirt)SDL_SetTextureScaleMode(result.sandboxDirt,SDL_SCALEMODE_NEAREST);
+    if(result.sandboxSand)SDL_SetTextureScaleMode(result.sandboxSand,SDL_SCALEMODE_NEAREST);
     std::cerr<<"Sandbox ground textures: grass "<<(result.sandboxGrass?"loaded":"MISSING")
-             <<", dirt "<<(result.sandboxDirt?"loaded":"MISSING")<<"\\n";
+             <<", dirt "<<(result.sandboxDirt?"loaded":"MISSING")
+             <<", sand "<<(result.sandboxSand?"loaded":"MISSING")<<"\\n";
     if(!result.bowAtlas)std::cerr<<"bow_arraw.png missing; bow animation disabled\\n";
     result.tunicAtlas=loadTunicAtlas(renderer);
     result.shopBackground=loadArt(renderer,"shopback.png");
@@ -869,6 +872,7 @@ void destroyArtAssets(ArtAssets& art){
     if(art.sandboxTileset)SDL_DestroyTexture(art.sandboxTileset);
     if(art.sandboxGrass)SDL_DestroyTexture(art.sandboxGrass);
     if(art.sandboxDirt)SDL_DestroyTexture(art.sandboxDirt);
+    if(art.sandboxSand)SDL_DestroyTexture(art.sandboxSand);
     if(art.tunicAtlas)SDL_DestroyTexture(art.tunicAtlas);
     if(art.heroParts)SDL_DestroyTexture(art.heroParts);
     if(art.heroArmor)SDL_DestroyTexture(art.heroArmor);
