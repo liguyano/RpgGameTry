@@ -204,7 +204,21 @@ void atlasImage(SDL_Renderer* renderer,SDL_Texture* texture,
     SDL_RenderTexture(renderer,texture,&source,&destination);
 }
 void itemIcon(SDL_Renderer* renderer,const ArtAssets& art,int id,float x,float y,float size){
-    if(id<=0 || !art.itemsAtlas)return;
+    if(id<=0)return;
+    // Wood is a world resource with its own standalone sprite, not an icon
+    // in the original equipment atlas. Use the exact same wood.png in drops
+    // and backpack slots so collected wood is always visibly identifiable.
+    if(id==equipment::WOOD_ID){
+        if(art.wood){
+            const SDL_FRect dst{x,y,size,size};
+            SDL_RenderTexture(renderer,art.wood,nullptr,&dst);
+        }else if(art.itemsAtlas){
+            const SDL_FRect dst{x,y,size,size};
+            SDL_RenderTexture(renderer,art.itemsAtlas,nullptr,&dst);
+        }
+        return;
+    }
+    if(!art.itemsAtlas)return;
     const auto& info=itemView(id);
     // First three rows of items.png have six centered icons per row.
     // Crop well inside each tile to exclude neighbouring art.
