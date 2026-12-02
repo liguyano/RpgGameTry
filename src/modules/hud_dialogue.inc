@@ -150,7 +150,8 @@ DialogueFonts openDialogueFonts(SDL_Renderer* renderer){
         fonts.hint=TTF_OpenFont(path.string().c_str(),17.f);
         if(fonts.body&&fonts.name&&fonts.hint){
             fonts.enabled=true;
-            std::cerr<<"Using dialogue font: "<<path.string()<<"\n";
+            setUiTextFont(fonts.body);
+            std::cerr<<"Using unified game UI font: "<<path.string()<<"\n";
             break;
         }
         if(fonts.body)TTF_CloseFont(fonts.body);
@@ -167,6 +168,8 @@ DialogueFonts openDialogueFonts(SDL_Renderer* renderer){
 }
 void closeDialogueFonts(DialogueFonts& fonts){
 #if RPG_HAS_SDL3_TTF
+    clearUiTextCache();
+    setUiTextFont(nullptr);
     for(SDL_Texture* t:{fonts.bodyTexture,fonts.nameTexture,fonts.hintTexture})
         if(t)SDL_DestroyTexture(t);
     for(TTF_Font* f:{fonts.body,fonts.name,fonts.hint})
