@@ -145,34 +145,24 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
     const int minY=int(std::floor(camY/SANDBOX_TILE))-1;
     const int maxX=minX+WIDTH/SANDBOX_TILE+3;
     const int maxY=minY+HEIGHT/SANDBOX_TILE+3;
-    float atlasW=0.f,atlasH=0.f;
-    if(art.sandboxTileset)SDL_GetTextureSize(art.sandboxTileset,&atlasW,&atlasH);
-    // Reference coordinates measured on the supplied 1536x1024 sheet.
-    // Scale them to the actual loaded texture dimensions: GitHub copies may
-    // have been resized/re-encoded, and SDL source rectangles use texture pixels.
-    static constexpr SDL_FRect referenceSrc[4]={
-        {232.f,10.f,260.f,256.f},   // grass
-        {504.f,10.f,258.f,256.f},   // dirt
-        {774.f,10.f,258.f,256.f},   // stone
-        {1044.f,10.f,260.f,256.f}  // sand
-    };
-    const float sx=atlasW/1536.f, sy=atlasH/1024.f;
     for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
         const uint8_t type=sandboxTileAt(w,tx,ty);
         const int px=int(std::floor(tx*SANDBOX_TILE-camX));
         const int py=int(std::floor(ty*SANDBOX_TILE-camY));
-        if(art.sandboxTileset && atlasW>0.f && atlasH>0.f){
-            const SDL_FRect base=referenceSrc[size_t(type%4)];
-            const SDL_FRect src{base.x*sx,base.y*sy,base.w*sx,base.h*sy};
-            const SDL_FRect dst{float(px),float(py),float(SANDBOX_TILE),float(SANDBOX_TILE)};
-            SDL_RenderTexture(r,art.sandboxTileset,&src,&dst);
+        const SDL_FRect dst{float(px),float(py),float(SANDBOX_TILE),float(SANDBOX_TILE)};
+        SDL_Texture* tileTexture=nullptr;
+        if(type==0)tileTexture=art.sandboxGrass;
+        else if(type==1)tileTexture=art.sandboxDirt;
+        // Stone and sand get simple temporary fills until their standalone
+        // textures are added; grass and dirt always use their own PNG files.
+        if(tileTexture){
+            SDL_RenderTexture(r,tileTexture,nullptr,&dst);
         }else{
-            // Visible fallback only when the PNG failed to load.
             const uint32_t n=sandboxNoise(tx,ty,w.sandboxSeed);
-            int rr=type==0?66:type==1?126:type==2?105:205;
-            int gg=type==0?126:type==1?83:type==2?108:181;
-            int bb=type==0?66:type==1?55:type==2?112:119;
-            const int v=int(n%9U);
+            int rr=type==0?65:type==1?126:type==2?105:205;
+            int gg=type==0?128:type==1?83:type==2?108:181;
+            int bb=type==0?62:type==1?55:type==2?112:119;
+            const int v=int(n%7U);
             rect(r,px,py,SANDBOX_TILE,SANDBOX_TILE,
                  Uint8(std::min(255,rr+v)),Uint8(std::min(255,gg+v)),Uint8(std::min(255,bb+v)));
         }
