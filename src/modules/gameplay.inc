@@ -52,14 +52,18 @@ bool beginAxeChop(World& w,float screenX,float screenY){
     if(w.scene!=Scene::SANDBOX || w.quickSlots[size_t(w.quickSelected)]!=2)return false;
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
     const Vec2 click{screenX+camX,screenY+camY};
+    w.axeHoldActive=true;
+    w.axeHitThisHold=false;
+    w.axeHasTarget=false;
+    w.axeChargeTimer=0.f;
+    // Swinging is always allowed. A tree is optional: only a nearby tree
+    // under the cursor receives a hit after the full three-second charge.
     const int tileX=int(std::floor(click.x/float(SANDBOX_TILE)));
     const int tileY=int(std::floor(click.y/float(SANDBOX_TILE)));
     const int cellX=int(std::floor(double(tileX)/7.0));
     const int cellY=int(std::floor(double(tileY)/7.0));
     float best=1.0e30f;
-    int targetX=0,targetY=0;
     Vec2 targetBase{};
-    bool found=false;
     for(int cy=cellY-2;cy<=cellY+2;cy++)for(int cx=cellX-2;cx<=cellX+2;cx++){
         Vec2 base;
         if(!sandboxTreePosition(w,cx,cy,base)||sandboxTreeRemoved(w,cx,cy))continue;
@@ -67,31 +71,20 @@ bool beginAxeChop(World& w,float screenX,float screenY){
            click.y<base.y-137.f||click.y>base.y)continue;
         const float dx=click.x-base.x,dy=click.y-(base.y-68.f);
         const float distance=dx*dx+dy*dy;
-        if(distance<best){best=distance;targetX=cx;targetY=cy;targetBase=base;found=true;}
+        if(distance<best){best=distance;w.axeTargetCellX=cx;w.axeTargetCellY=cy;targetBase=base;w.axeHasTarget=true;}
     }
-    if(!found){
-        w.sandboxActionMessage="CLICK ON A TREE";
-        w.sandboxActionMessageTimer=1.5f;
-        return false;
-    }
-    if(game::distanceSquared(w.hero.pos,targetBase)>125.f*125.f){
-        w.sandboxActionMessage="MOVE CLOSER TO THE TREE";
-        w.sandboxActionMessageTimer=1.8f;
-        return false;
-    }
-    w.axeTargetCellX=targetX;
-    w.axeTargetCellY=targetY;
-    w.axeHoldActive=true;
-    w.axeHitThisHold=false;
-    w.axeChargeTimer=0.f;
-    w.hero.facing=normalized({targetBase.x-w.hero.pos.x,targetBase.y-w.hero.pos.y});
-    w.sandboxActionMessage="HOLD TO CHOP";
-    w.sandboxActionMessageTimer=1.2f;
+    if(w.axeHasTarget && game::distanceSquared(w.hero.pos,targetBase)<=125.f*125.f)
+        w.hero.facing=normalized({targetBase.x-w.hero.pos.x,targetBase.y-w.hero.pos.y});
+    else
+        faceHeroToScreen(w,screenX,screenY);
+    w.sandboxActionMessage.clear();
+    w.sandboxActionMessageTimer=0.f;
     return true;
 }
 void releaseAxeChop(World& w){
     w.axeHoldActive=false;
     w.axeHitThisHold=false;
+    w.axeHasTarget=false;
     w.axeChargeTimer=0.f;
 }
 void attack(World& w){
@@ -292,21 +285,20 @@ void update(World& w,const bool* keys,float dt){
     w.axeSwingTimer=std::max(0.f,w.axeSwingTimer-dt);
     w.sandboxActionMessageTimer=std::max(0.f,w.sandboxActionMessageTimer-dt);
     if(w.axeHoldActive && !w.axeHitThisHold && w.scene==Scene::SANDBOX){
-        w.axeChargeTimer+=dt;
+        w.axeChargeTimer=std::min(3.f,w.axeChargeTimer+dt);
         if(w.axeChargeTimer>=3.f){
-            auto& tree=sandboxTreeState(w,w.axeTargetCellX,w.axeTargetCellY);
-            if(!tree.felled && tree.hits<3){
-                ++tree.hits;
-                tree.shakeTimer=.72f;
-                if(tree.hits>=3)tree.felled=true;
-                w.axeSwingTimer=.72f;
-                w.axeHitThisHold=true;
-                w.sandboxActionMessage=tree.hits>=3?std::string("TREE FELLED"):(std::string("TREE HIT  ")+std::to_string(tree.hits)+"/3");
-                w.sandboxActionMessageTimer=1.4f;
-            }else{
-                w.axeHitThisHold=true;
-                w.sandboxActionMessage="TREE ALREADY FELLED";
-                w.sandboxActionMessageTimer=1.2f;
+            // Reaching the last animation frame consumes one chop attempt.
+            // No tree is required to play or hold the axe animation.
+            w.axeHitThisHold=true;
+            if(w.axeHasTarget){
+                auto& tree=sandboxTreeState(w,w.axeTargetCellX,w.axeTargetCellY);
+                if(!tree.felled && tree.hits<3){
+                    ++tree.hits;
+                    tree.shakeTimer=.72f;
+                    if(tree.hits>=3)tree.felled=true;
+                    w.sandboxActionMessage=tree.hits>=3?std::string("TREE FELLED"):(std::string("TREE HIT  ")+std::to_string(tree.hits)+"/3");
+                    w.sandboxActionMessageTimer=1.4f;
+                }
             }
         }
     }
