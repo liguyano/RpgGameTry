@@ -155,8 +155,7 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
     const int c0x=int(std::floor(double(minX)/7.0)),c0y=int(std::floor(double(minY)/7.0));
     const int c1x=int(std::floor(double(maxX)/7.0)),c1y=int(std::floor(double(maxY)/7.0));
     constexpr float tw=150.f,th=137.f;
-    float normalW=0.f,normalH=0.f,shakeW=0.f,shakeH=0.f;
-    SDL_GetTextureSize(art.oakTree,&normalW,&normalH);
+    float shakeW=0.f,shakeH=0.f;
     if(art.oakTreeShake)SDL_GetTextureSize(art.oakTreeShake,&shakeW,&shakeH);
     constexpr int shakeFrames=8;
     const float shakeCellW=shakeW/float(shakeFrames);
@@ -203,8 +202,6 @@ void drawAxeSwing(SDL_Renderer* r,const ArtAssets& art,const World& w,Vec2 heroS
     // cells derived from the actual loaded texture dimensions; the old
     // per-frame crop coordinates belonged to the previous sprite sheet.
     constexpr int frames=6;
-    const float cellLeft=std::floor(float(std::clamp(
-        int(std::clamp(w.axeChargeTimer/3.f,0.f,1.f)*frames),0,frames-1))*textureW/frames);
     const int frame=std::clamp(int(std::clamp(w.axeChargeTimer/3.f,0.f,1.f)*frames),0,frames-1);
     const float left=std::floor(float(frame)*textureW/frames);
     const float right=std::floor(float(frame+1)*textureW/frames);
