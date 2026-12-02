@@ -140,118 +140,100 @@ void drawHouse(SDL_Renderer* r,int x,int y,int w,int h,bool tavern){
     }
 }
 void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
+    (void)art; // Sandbox ground is now fully procedural; no ground PNGs are sampled.
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
     const int minX=int(std::floor(camX/SANDBOX_TILE))-1;
     const int minY=int(std::floor(camY/SANDBOX_TILE))-1;
     const int maxX=minX+WIDTH/SANDBOX_TILE+3;
     const int maxY=minY+HEIGHT/SANDBOX_TILE+3;
+
+    auto smooth=[](float t){return t*t*(3.f-2.f*t);};
+    auto valueNoise=[&](float gx,float gy,uint32_t salt)->float{
+        const int ix=int(std::floor(gx)),iy=int(std::floor(gy));
+        const float fx=smooth(gx-float(ix)),fy=smooth(gy-float(iy));
+        auto sample=[&](int x,int y){
+            return float(sandboxNoise(x,y,w.sandboxSeed^salt)&0xffffU)/65535.f;
+        };
+        const float a=sample(ix,iy),b=sample(ix+1,iy);
+        const float c0=sample(ix,iy+1),d=sample(ix+1,iy+1);
+        const float top=a+(b-a)*fx,bot=c0+(d-c0)*fx;
+        return top+(bot-top)*fy;
+    };
+
     for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
         const uint8_t type=sandboxTileAt(w,tx,ty);
         const int px=int(std::floor(tx*SANDBOX_TILE-camX));
         const int py=int(std::floor(ty*SANDBOX_TILE-camY));
-        const SDL_FRect dst{float(px),float(py),float(SANDBOX_TILE),float(SANDBOX_TILE)};
-        SDL_Texture* tex=type==0?art.sandboxGrass:(type==1?art.sandboxDirt:art.sandboxSand);
-        if(tex)SDL_RenderTexture(r,tex,nullptr,&dst);
-        else {
-            const uint32_t n=sandboxNoise(tx,ty,w.sandboxSeed);
-            const int rr=type==0?65:(type==1?126:205);
-            const int gg=type==0?128:(type==1?83:181);
-            const int bb=type==0?62:(type==1?55:119);
-            const int v=int(n%7U);
-            rect(r,px,py,SANDBOX_TILE,SANDBOX_TILE,
-                 Uint8(std::min(255,rr+v)),Uint8(std::min(255,gg+v)),Uint8(std::min(255,bb+v)));
+
+        // Paint each terrain from colour fields and deterministic noise.
+        // 8px patches keep the look pixel-art-like without loading any PNG.
+        constexpr int PATCH=8;
+        for(int oy=0;oy<SANDBOX_TILE;oy+=PATCH){
+            for(int ox=0;ox<SANDBOX_TILE;ox+=PATCH){
+                const float wx=float(tx*SANDBOX_TILE+ox+PATCH/2);
+                const float wy=float(ty*SANDBOX_TILE+oy+PATCH/2);
+                const float broad=valueNoise(wx/150.f,wy/150.f,0x713U);
+                const float medium=valueNoise(wx/43.f,wy/43.f,0x927U);
+                const float fine=valueNoise(wx/13.f,wy/13.f,0xA41U);
+                const float v=broad*.58f+medium*.30f+fine*.12f;
+                int rr=0,gg=0,bb=0;
+                if(type==0){ // grass: layered greens
+                    rr=78;gg=143;bb=48;
+                    const int delta=int((v-.5f)*78.f);
+                    rr+=delta/3;gg+=delta;bb+=delta/4;
+                }else if(type==1){ // dirt: warm brown with darker soil mottling
+                    rr=133;gg=78;bb=45;
+                    const int delta=int((v-.5f)*66.f);
+                    rr+=delta;gg+=delta*3/5;bb+=delta/3;
+                }else{ // sand: pale gold with subtle warm ripples
+                    rr=218;gg=190;bb=126;
+                    const int delta=int((v-.5f)*48.f);
+                    rr+=delta/2;gg+=delta/2;bb+=delta/3;
+                }
+                rect(r,px+ox,py+oy,std::min(PATCH,SANDBOX_TILE-ox),
+                     std::min(PATCH,SANDBOX_TILE-oy),
+                     Uint8(std::clamp(rr,0,255)),Uint8(std::clamp(gg,0,255)),
+                     Uint8(std::clamp(bb,0,255)));
+            }
         }
 
-        // Procedural grass shading: keep the original grass PNG as the base,
-        // then layer low-frequency and medium-frequency deterministic noise.
-        // The samples use world-pixel coordinates, so shading remains stable
-        // while the camera moves and across chunk boundaries.
+        const uint32_t decor=sandboxNoise(tx,ty,w.sandboxSeed^0xB31U);
         if(type==0){
-            auto smooth=[](float t){return t*t*(3.f-2.f*t);};
-            auto noise2=[&](float gx,float gy,uint32_t salt)->float{
-                const int ix=int(std::floor(gx)),iy=int(std::floor(gy));
-                const float fx=smooth(gx-float(ix)),fy=smooth(gy-float(iy));
-                auto sample=[&](int sx,int sy){
-                    return float(sandboxNoise(sx,sy,w.sandboxSeed^salt)&0xffffU)/65535.f;
-                };
-                const float a=sample(ix,iy),b=sample(ix+1,iy);
-                const float d=sample(ix,iy+1),e=sample(ix+1,iy+1);
-                const float top=a+(b-a)*fx,bot=d+(e-d)*fx;
-                return top+(bot-top)*fy;
-            };
-            SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-            constexpr int PATCH=8;
-            for(int oy=0;oy<SANDBOX_TILE;oy+=PATCH){
-                for(int ox=0;ox<SANDBOX_TILE;ox+=PATCH){
-                    const float wx=float(tx*SANDBOX_TILE+ox+PATCH/2);
-                    const float wy=float(ty*SANDBOX_TILE+oy+PATCH/2);
-                    const float broad=noise2(wx/150.f,wy/150.f,0x713U);
-                    const float detail=noise2(wx/48.f,wy/48.f,0x927U);
-                    const float shade=broad*.72f+detail*.28f;
-                    const int alpha=int(std::abs(shade-.5f)*62.f);
-                    if(alpha<5)continue;
-                    if(shade<.5f)color(r,28,55,20,Uint8(std::min(alpha,25)));
-                    else color(r,145,190,65,Uint8(std::min(alpha,20)));
-                    SDL_FRect patch{float(px+ox),float(py+oy),
-                                    float(std::min(PATCH,SANDBOX_TILE-ox)),
-                                    float(std::min(PATCH,SANDBOX_TILE-oy))};
-                    SDL_RenderFillRect(r,&patch);
-                }
+            // Sparse grass blades in small clusters, generated from tile hash.
+            if(decor%9U==0U){
+                const int gx=px+4+int((decor>>8)%uint32_t(std::max(1,SANDBOX_TILE-13)));
+                const int gy=py+5+int((decor>>16)%uint32_t(std::max(1,SANDBOX_TILE-13)));
+                rect(r,gx,gy+3,2,5,48,105,34);
+                rect(r,gx+3,gy,2,7,54,119,37);
+                rect(r,gx+6,gy+2,2,5,48,105,34);
+                rect(r,gx+3,gy,2,2,137,181,65);
             }
-            // Sparse tiny grass tufts, generated from a stable tile hash.
-            const uint32_t tuft=sandboxNoise(tx,ty,w.sandboxSeed^0xB31U);
-            if(tuft%11U==0U){
-                const int gx=px+4+int((tuft>>8)%22U);
-                const int gy=py+5+int((tuft>>16)%21U);
-                color(r,48,104,35,205);
-                SDL_FRect blade1{float(gx),float(gy+2),2.f,5.f};
-                SDL_FRect blade2{float(gx+3),float(gy),2.f,6.f};
-                SDL_FRect blade3{float(gx+6),float(gy+2),2.f,4.f};
-                SDL_RenderFillRect(r,&blade1);
-                SDL_RenderFillRect(r,&blade2);
-                SDL_RenderFillRect(r,&blade3);
-                color(r,139,183,65,180);
-                SDL_FRect tip{float(gx+3),float(gy),2.f,2.f};
-                SDL_RenderFillRect(r,&tip);
+            // Occasional tiny yellow/white flower specks.
+            if(decor%47U==1U){
+                const int fx=px+7+int((decor>>9)%uint32_t(std::max(1,SANDBOX_TILE-14)));
+                const int fy=py+7+int((decor>>17)%uint32_t(std::max(1,SANDBOX_TILE-14)));
+                rect(r,fx+2,fy,2,2,244,231,190);
+                rect(r,fx,fy+2,2,2,239,224,174);
+                rect(r,fx+4,fy+2,2,2,245,235,204);
+                rect(r,fx+2,fy+4,2,2,239,224,174);
+                rect(r,fx+2,fy+2,2,2,220,177,63);
             }
-        }
-
-        // Grass-over-dirt experiment: dirt remains the full base tile. Where
-        // grass borders a dirt cell, draw short irregular grass "turf tongues"
-        // over the dirt edge. Their widths vary deterministically in world
-        // coordinates, so the result is stable across chunk boundaries.
-        if(type==1 && art.sandboxGrass){
-            const uint8_t nTop=sandboxTileAt(w,tx,ty-1);
-            const uint8_t nRight=sandboxTileAt(w,tx+1,ty);
-            const uint8_t nBottom=sandboxTileAt(w,tx,ty+1);
-            const uint8_t nLeft=sandboxTileAt(w,tx-1,ty);
-            auto fringe=[&](int side,int amount){
-                if(amount<=0)return;
-                const float f=float(amount)/float(SANDBOX_TILE);
-                SDL_FRect src{},edge{};
-                if(side==0){ // grass protrudes downward from top edge
-                    src={0.f,0.f,1254.f,1254.f*f};
-                    edge={float(px),float(py),float(SANDBOX_TILE),float(amount)};
-                }else if(side==1){ // grass protrudes left from right edge
-                    src={1254.f*(1.f-f),0.f,1254.f*f,1254.f};
-                    edge={float(px+SANDBOX_TILE-amount),float(py),float(amount),float(SANDBOX_TILE)};
-                }else if(side==2){ // grass protrudes upward from bottom edge
-                    src={0.f,1254.f*(1.f-f),1254.f,1254.f*f};
-                    edge={float(px),float(py+SANDBOX_TILE-amount),float(SANDBOX_TILE),float(amount)};
-                }else{ // grass protrudes right from left edge
-                    src={0.f,0.f,1254.f*f,1254.f};
-                    edge={float(px),float(py),float(amount),float(SANDBOX_TILE)};
-                }
-                SDL_RenderTexture(r,art.sandboxGrass,&src,&edge);
-            };
-            const uint32_t hTop=sandboxNoise(tx,ty-1,w.sandboxSeed^0x51U);
-            const uint32_t hRight=sandboxNoise(tx+1,ty,w.sandboxSeed^0x52U);
-            const uint32_t hBottom=sandboxNoise(tx,ty+1,w.sandboxSeed^0x53U);
-            const uint32_t hLeft=sandboxNoise(tx-1,ty,w.sandboxSeed^0x54U);
-            if(nTop==0)fringe(0,6+int(hTop%7U));
-            if(nRight==0)fringe(1,6+int(hRight%7U));
-            if(nBottom==0)fringe(2,6+int(hBottom%7U));
-            if(nLeft==0)fringe(3,6+int(hLeft%7U));
+        }else if(type==1){
+            // A few small, subdued pebbles embedded in the soil.
+            if(decor%7U==0U){
+                const int sx=px+4+int((decor>>8)%uint32_t(std::max(1,SANDBOX_TILE-10)));
+                const int sy=py+4+int((decor>>16)%uint32_t(std::max(1,SANDBOX_TILE-8)));
+                rect(r,sx,sy,4,2,157,130,105);
+                rect(r,sx+1,sy+2,3,1,103,75,58);
+            }
+        }else{
+            // Fine sand grains and short wind streaks.
+            for(int k=0;k<3;k++){
+                const uint32_t h=sandboxNoise(tx*7+k,ty*11-k,w.sandboxSeed^0xC52U);
+                const int sx=px+int(h%uint32_t(SANDBOX_TILE));
+                const int sy=py+int((h>>12)%uint32_t(SANDBOX_TILE));
+                rect(r,sx,sy,2,1,238,218,164);
+            }
         }
     }
 }
