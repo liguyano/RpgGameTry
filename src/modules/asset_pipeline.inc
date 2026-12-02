@@ -810,6 +810,11 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.oakTree=loadArt(renderer,"oak_tree.png");
     result.oakTreeShake=loadArt(renderer,"oak_tree_shake.png");
     result.axeSwing=loadArt(renderer,"aex_wave.png");
+    if(result.axeSwing){
+        float axeW=0.f,axeH=0.f;
+        SDL_GetTextureSize(result.axeSwing,&axeW,&axeH);
+        std::cerr<<"Axe swing sheet loaded: aex_wave.png ("<<int(axeW)<<"x"<<int(axeH)<<")\\n";
+    }
     for(SDL_Texture* texture:{result.oakTree,result.oakTreeShake,result.axeSwing})
         if(texture)SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
     if(!result.oakTree)std::cerr<<"oak_tree.png missing; procedural sandbox trees disabled\\n";
