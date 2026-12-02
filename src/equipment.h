@@ -32,7 +32,8 @@ inline constexpr std::array<Item,19> ITEMS{{
     {"BREAD",2,2,-1,0,0,12,true},
     {"APPLE",3,2,-1,0,0,8,true},
     {"FATHER'S CHIPPED SWORD",0,0,0,3,0,0,false}, // weathered starter blade
-    {"PLAIN TUNIC",0,1,3,0,1,0,false} // reuses armor icon
+    {"PLAIN TUNIC",0,1,3,0,1,0,false}, // reuses armor icon
+    {"WOOD",4,2,-1,0,0,0,false}
 }};
 inline constexpr const Item& item(int id){
     return ITEMS[static_cast<size_t>(id>=0 && id<static_cast<int>(ITEMS.size())?id:0)];
@@ -71,7 +72,8 @@ inline bool equip(std::array<int,24>& bag,std::array<int,6>& worn,int bagIndex){
     return true;
 }
 inline constexpr int STACK_LIMIT=99;
-inline constexpr bool stackable(int id){return id>0 && id<static_cast<int>(ITEMS.size()) && item(id).consumable;}
+inline constexpr int WOOD_ID=19;
+inline constexpr bool stackable(int id){return id==WOOD_ID || (id>0 && id<static_cast<int>(ITEMS.size()) && item(id).consumable);}
 inline bool addToBag(std::array<int,24>& bag,std::array<int,24>& counts,int id,int amount=1){
     if(id<=0||id>=static_cast<int>(ITEMS.size())||amount<=0)return false;
     if(stackable(id)){
