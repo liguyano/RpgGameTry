@@ -30,7 +30,7 @@ struct Player {
     float animationTime=0.f;
 };
 enum class Scene { HOME, VILLAGE, SHOP, OUTSKIRTS, SANDBOX };
-inline constexpr int SANDBOX_TILE=16;
+inline constexpr int SANDBOX_TILE=32;
 inline constexpr int SANDBOX_CHUNK_TILES=32;
 inline constexpr float SANDBOX_CHUNK_SIZE=float(SANDBOX_TILE*SANDBOX_CHUNK_TILES);
 uint32_t sandboxNoise(int x,int y,uint32_t seed){
