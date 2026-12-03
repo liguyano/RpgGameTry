@@ -15,6 +15,9 @@ struct Enemy : public rpg::MonsterActor {
     bool preparing=false;
 };
 constexpr float BOW_FULL_CHARGE_TIME=1.0f;
+// Ranged zombie uses a faster draw than the player, with a brief full-draw hold.
+constexpr float ZOMBIE_SHOOTER_DRAW_TIME=.90f;
+constexpr float ZOMBIE_SHOOTER_FIRE_TIME=1.00f;
 struct Player {
     Vec2 pos{WIDTH/2.f,HEIGHT/2.f};
     int hp=MAX_HEALTH;
