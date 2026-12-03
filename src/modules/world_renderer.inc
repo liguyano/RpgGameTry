@@ -1095,17 +1095,19 @@ void drawSandboxVillageRoads(SDL_Renderer* r,const World& w){
 }
 void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art);
 void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
-    // Smaller cached terrain tiles prevent multi-hundred-thousand-draw
-    // stalls whenever the camera enters a new section of the world.
-    constexpr float RENDER_CHUNK_PIXELS=256.f;
-    constexpr size_t MAX_CACHED_TILES=64;
-    constexpr int MAX_NEW_TILES_PER_FRAME=2;
-    static std::unordered_map<uint64_t,SDL_Texture*> cache;
+    // Terrain is GPU-cached in 256px render tiles. Visible tiles have priority
+    // over prefetch; loading happens under a strict per-frame time budget.
+    constexpr float TILE_PIXELS=256.f;
+    constexpr size_t MAX_CACHED_TILES=96;
+    constexpr int MAX_BUILDS_PER_FRAME=2;
+    constexpr Uint64 MAX_BUILD_TICKS_PER_FRAME_MS=3;
+    struct CachedTile {SDL_Texture* texture=nullptr;uint64_t lastUsed=0;};
+    static std::unordered_map<uint64_t,CachedTile> cache;
     static SDL_Renderer* cacheRenderer=nullptr;
-    // Cached GPU textures belong to the renderer that created them.
+    static uint64_t frameCounter=0;
+    ++frameCounter;
     if(cacheRenderer!=r){
-        for(auto& entry:cache)
-            if(entry.second)SDL_DestroyTexture(entry.second);
+        for(auto& entry:cache)if(entry.second.texture)SDL_DestroyTexture(entry.second.texture);
         cache.clear();
         cacheRenderer=r;
     }
@@ -1116,61 +1118,93 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
         h^=h>>29;return h;
     };
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
-    const int minX=int(std::floor(camX/RENDER_CHUNK_PIXELS));
-    const int minY=int(std::floor(camY/RENDER_CHUNK_PIXELS));
-    const int maxX=int(std::floor((camX+WIDTH)/RENDER_CHUNK_PIXELS));
-    const int maxY=int(std::floor((camY+HEIGHT)/RENDER_CHUNK_PIXELS));
-    int generated=0;
-    for(int cy=minY;cy<=maxY;cy++)for(int cx=minX;cx<=maxX;cx++){
+    const int minX=int(std::floor(camX/TILE_PIXELS));
+    const int minY=int(std::floor(camY/TILE_PIXELS));
+    const int maxX=int(std::floor((camX+WIDTH-1.f)/TILE_PIXELS));
+    const int maxY=int(std::floor((camY+HEIGHT-1.f)/TILE_PIXELS));
+    const float fx=(camX+WIDTH*.5f)/TILE_PIXELS;
+    const float fy=(camY+HEIGHT*.5f)/TILE_PIXELS;
+    const Uint64 frequency=SDL_GetPerformanceFrequency();
+    const Uint64 beginTicks=SDL_GetPerformanceCounter();
+    const Uint64 budgetTicks=frequency*MAX_BUILD_TICKS_PER_FRAME_MS/1000U;
+    int builds=0;
+    bool buildFailed=false;
+    auto build=[&](int cx,int cy){
+        if(builds>=MAX_BUILDS_PER_FRAME || buildFailed)return;
+        if(SDL_GetPerformanceCounter()-beginTicks>=budgetTicks)return;
         const uint64_t key=cacheKey(cx,cy);
-        SDL_Texture* texture=nullptr;
-        const auto found=cache.find(key);
-        if(found!=cache.end())texture=found->second;
-        if(!texture && generated<MAX_NEW_TILES_PER_FRAME){
-            texture=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGBA8888,
-                                       SDL_TEXTUREACCESS_TARGET,256,256);
-            if(texture){
-                SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_NONE);
-                if(SDL_SetRenderTarget(r,texture)){
-                    SDL_SetRenderDrawColor(r,0,0,0,255);
-                    SDL_RenderClear(r);
-                    renderSandboxChunk(r,w,cx,cy);
-                    SDL_SetRenderTarget(r,nullptr);
-                    cache.emplace(key,texture);
-                    ++generated;
-                }else{
-                    SDL_DestroyTexture(texture);
-                    texture=nullptr;
-                }
-            }
+        if(cache.find(key)!=cache.end())return;
+        SDL_Texture* texture=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGBA8888,
+                                               SDL_TEXTUREACCESS_TARGET,256,256);
+        if(!texture){buildFailed=true;return;}
+        SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_NONE);
+        if(!SDL_SetRenderTarget(r,texture)){
+            SDL_DestroyTexture(texture);
+            buildFailed=true;
+            return;
         }
-        const float dx=float(cx)*RENDER_CHUNK_PIXELS-camX;
-        const float dy=float(cy)*RENDER_CHUNK_PIXELS-camY;
-        SDL_FRect dst{dx,dy,RENDER_CHUNK_PIXELS,RENDER_CHUNK_PIXELS};
-        if(texture){
-            SDL_RenderTexture(r,texture,nullptr,&dst);
+        SDL_SetRenderDrawColor(r,83,145,53,255);
+        SDL_RenderClear(r);
+        renderSandboxChunk(r,w,cx,cy);
+        SDL_SetRenderTarget(r,nullptr);
+        cache.emplace(key,CachedTile{texture,frameCounter});
+        ++builds;
+    };
+    // Build visible missing tiles nearest to the hero first; prioritize
+    // partial rows entering the view instead of always beginning top-left.
+    struct TileRequest{int x,y;float priority;};
+    std::vector<TileRequest> requests;
+    for(int cy=minY;cy<=maxY;cy++)for(int cx=minX;cx<=maxX;cx++){
+        if(cache.find(cacheKey(cx,cy))!=cache.end())continue;
+        const float dx=float(cx)+.5f-fx,dy=float(cy)+.5f-fy;
+        requests.push_back({cx,cy,dx*dx+dy*dy});
+    }
+    std::sort(requests.begin(),requests.end(),[](const TileRequest& lhs,const TileRequest& rhs){
+        return lhs.priority<rhs.priority;
+    });
+    for(const auto& req:requests)build(req.x,req.y);
+    // Draw existing tiles immediately. Unbuilt areas receive a matching
+    // meadow shade until their render tile is generated.
+    for(int cy=minY;cy<=maxY;cy++)for(int cx=minX;cx<=maxX;cx++){
+        SDL_FRect dst{float(cx)*TILE_PIXELS-camX,float(cy)*TILE_PIXELS-camY,
+                      TILE_PIXELS,TILE_PIXELS};
+        auto it=cache.find(cacheKey(cx,cy));
+        if(it!=cache.end()){
+            it->second.lastUsed=frameCounter;
+            SDL_RenderTexture(r,it->second.texture,nullptr,&dst);
         }else{
-            // Temporary meadow-colored backing while this tile is queued.
-            // Never call the expensive full terrain generator as a fallback.
             SDL_SetRenderDrawColor(r,83,145,53,255);
             SDL_RenderFillRect(r,&dst);
         }
     }
-    // Retire distant chunks, not arbitrary hash-map entries: passing over
-    // a chunk boundary will no longer evict tiles that are still on screen.
-    if(cache.size()>MAX_CACHED_TILES){
-        for(auto it=cache.begin();it!=cache.end() &&
-                                 cache.size()>MAX_CACHED_TILES;){
-            // Keep all visible textures; an old seed is safe to discard.
-            // Cache eviction checks the known current seed's coordinates.
-            bool nearby=false;
-            for(int cy=minY-2;cy<=maxY+2 && !nearby;cy++)
-                for(int cx=minX-2;cx<=maxX+2;cx++)
-                    if(it->first==cacheKey(cx,cy)){nearby=true;break;}
-            if(nearby){++it;continue;}
-            if(it->second)SDL_DestroyTexture(it->second);
-            it=cache.erase(it);
+    // Spend any remaining budget on an extra tile row around the viewport,
+    // favoring the direction of motion. Prefetch happens before it is visible.
+    if(builds<MAX_BUILDS_PER_FRAME && !buildFailed){
+        std::vector<TileRequest> ahead;
+        const float leadX=w.hero.facing.x*.70f,leadY=w.hero.facing.y*.70f;
+        for(int cy=minY-1;cy<=maxY+1;cy++)for(int cx=minX-1;cx<=maxX+1;cx++){
+            if(cx>=minX && cx<=maxX && cy>=minY && cy<=maxY)continue;
+            if(cache.find(cacheKey(cx,cy))!=cache.end())continue;
+            const float dx=float(cx)+.5f-fx-leadX;
+            const float dy=float(cy)+.5f-fy-leadY;
+            ahead.push_back({cx,cy,dx*dx+dy*dy});
         }
+        std::sort(ahead.begin(),ahead.end(),[](const TileRequest& lhs,const TileRequest& rhs){
+            return lhs.priority<rhs.priority;
+        });
+        for(const auto& req:ahead)build(req.x,req.y);
+    }
+    // LRU rather than unordered_map begin() eviction. This preserves tiles
+    // currently used on screen and avoids regenerating them at boundaries.
+    while(cache.size()>MAX_CACHED_TILES){
+        auto victim=cache.end();
+        for(auto it=cache.begin();it!=cache.end();++it)
+            if(it->second.lastUsed!=frameCounter &&
+               (victim==cache.end() || it->second.lastUsed<victim->second.lastUsed))
+                victim=it;
+        if(victim==cache.end())break;
+        SDL_DestroyTexture(victim->second.texture);
+        cache.erase(victim);
     }
     drawSandboxGrassTufts(r,w,art);
 }
