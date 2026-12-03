@@ -213,6 +213,34 @@ void interact(World& w){
 }
 void drawInteractPrompt(SDL_Renderer* r,const World& w){
     if(!w.dialogue.empty() || w.story>=9)return;
+    if(w.scene==Scene::SANDBOX){
+        const Vec2 p=w.hero.pos;
+        const bool atNorth=std::abs(p.x-GATE_X)<H_GATE_WIDTH*.5f+33.f &&
+                           std::abs(p.y-WALL_TOP)<75.f;
+        const bool atEast=std::abs(p.y-GATE_Y)<V_GATE_HEIGHT*.5f+31.f &&
+                          std::abs(p.x-WALL_RIGHT)<76.f;
+        const bool atShop=w.largeVillage &&
+            withinRange(p,sandboxVillageWorld(SHOP_VILLAGE_ENTRY),75.f);
+        const bool atHome=w.largeVillage &&
+            withinRange(p,sandboxVillageWorld(village::pos(405.f,362.f)),65.f);
+        bool atNpc=false;
+        if(w.largeVillage && sandboxVillageContains(p)){
+            for(const auto& npc:w.villagers)
+                if(withinRange(p,sandboxVillageWorld(npc.position),65.f))
+                    atNpc=true;
+            for(int i=0;i<3;i++)
+                if(withinRange(p,sandboxVillageWorld(npcPosition(w,i)),75.f))
+                    atNpc=true;
+        }
+        if(atNorth||atEast||atShop||atHome||atNpc){
+            const char* label=atShop?"E SHOP":atHome?"E HOME":
+                              (atNorth||atEast)?"E OPEN":"E TALK";
+            rect(r,WIDTH/2-35,HEIGHT/2-85,84,26,34,35,43);
+            outline(r,WIDTH/2-35,HEIGHT/2-85,84,26,215,182,114);
+            fillText(r,label,WIDTH/2-26,HEIGHT/2-78,2,250,226,154);
+        }
+        return;
+    }
     if(w.scene==Scene::SHOP){
         const bool atDoor=shop::nearDoor(w.hero.pos);
         const bool atCounter=shop::nearMerchant(w.hero.pos);
