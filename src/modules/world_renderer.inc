@@ -252,8 +252,24 @@ void drawSandboxRiver(SDL_Renderer* r,const World& w){
 
 // Test courtyard west of the sandbox entrance. These world positions are
 // shared by rendering, vegetation avoidance and player collision.
-constexpr float WALL_LEFT=-370.f,WALL_RIGHT=-34.f;
-constexpr float WALL_TOP=-170.f,WALL_BOTTOM=190.f;
+constexpr float SANDBOX_VILLAGE_X=-2790.f;
+constexpr float SANDBOX_VILLAGE_Y=-800.f;
+constexpr float WALL_LEFT=SANDBOX_VILLAGE_X-65.f;
+constexpr float WALL_RIGHT=SANDBOX_VILLAGE_X+village::WORLD_W+65.f;
+constexpr float WALL_TOP=SANDBOX_VILLAGE_Y-65.f;
+constexpr float WALL_BOTTOM=SANDBOX_VILLAGE_Y+village::WORLD_H+65.f;
+bool sandboxVillageContains(Vec2 world,float margin=0.f){
+    return world.x>=SANDBOX_VILLAGE_X-margin &&
+           world.x<SANDBOX_VILLAGE_X+village::WORLD_W+margin &&
+           world.y>=SANDBOX_VILLAGE_Y-margin &&
+           world.y<SANDBOX_VILLAGE_Y+village::WORLD_H+margin;
+}
+Vec2 sandboxVillageLocal(Vec2 world){
+    return {world.x-SANDBOX_VILLAGE_X,world.y-SANDBOX_VILLAGE_Y};
+}
+Vec2 sandboxVillageWorld(Vec2 local){
+    return {local.x+SANDBOX_VILLAGE_X,local.y+SANDBOX_VILLAGE_Y};
+}
 bool sandboxWallTestArea(float x,float y,float padding=0.f){
     return x>=WALL_LEFT-padding && x<=WALL_RIGHT+padding &&
            y>=WALL_TOP-padding && y<=WALL_BOTTOM+padding;
