@@ -329,42 +329,52 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
         const SandboxTreeState* state=it==w.sandboxTreeStates.end()?nullptr:&it->second;
         if(state && state->felled && state->shakeTimer<=0.f)continue;
         const bool shaking=state && state->shakeTimer>0.f && art.oakTreeShake && shakeCellW>0.f;
-        // Sort by the trunk's ground contact point. A trunk closer to the
-        // camera than the hero is drawn in the foreground, so its canopy
-        // naturally hides the character when they walk behind the tree.
         const bool treeInFront=(base.y-12.f)>w.hero.pos.y;
-        if(treeInFront!=foreground)continue;
 
-        // A small positional sway makes the hit obvious even if a frame in
-        // the shake sheet has nearly identical foliage to its neighbour.
+        // Ground grass/base is scenery beneath the hero; canopy and trunk
+        // still use foot-Y sorting. Splitting the same source texture avoids
+        // changing tree shape, its shadow, or the shake animation.
         float swayX=0.f;
         if(shaking){
             const float elapsed=1.f-state->shakeTimer;
             swayX=std::sin(elapsed*34.f)*std::max(0.f,state->shakeTimer)*8.f;
         }
-        const SDL_FRect dst{base.x-tw*.5f-camX+swayX,base.y-th-camY,tw,th};
-        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
+        SDL_Texture* texture=shaking?art.oakTreeShake:art.oakTree;
+        SDL_FRect dst{base.x-tw*.5f-camX+swayX,base.y-th-camY,tw,th};
+        SDL_FRect source{};
+        float sourceW=0.f,sourceH=0.f;
+        if(!SDL_GetTextureSize(texture,&sourceW,&sourceH) || sourceW<=0.f || sourceH<=0.f)
+            continue;
         if(shaking){
             const int frame=std::clamp(int((1.f-state->shakeTimer)*8.f),0,7);
-            // oak_tree_shake.png is 1774x887 with eight horizontal cells.
-            // The tree artwork sits in a narrow horizontal band; cropping the
-            // transparent top/bottom before scaling prevents the flattened look.
             const float left=std::floor(float(frame)*shakeW/8.f);
             const float right=std::floor(float(frame+1)*shakeW/8.f);
-            constexpr float cropTop=292.f;
-            constexpr float cropHeight=270.f;
-            const SDL_FRect src{left,cropTop,right-left,
-                                std::min(cropHeight,shakeH-cropTop)};
-            // Keep the shake sprite's feet on the same ground baseline as
-            // oak_tree.png. Use a square destination to preserve its natural
-            // tree proportions rather than stretching the full 887px cell.
+            constexpr float cropTop=292.f,cropHeight=270.f;
+            source={left,cropTop,right-left,std::min(cropHeight,shakeH-cropTop)};
             const float shakeSize=150.f;
-            const SDL_FRect shakeDst{base.x-shakeSize*.5f-camX+swayX,
-                                     base.y-shakeSize-camY,
-                                     shakeSize,shakeSize};
-            SDL_RenderTexture(r,art.oakTreeShake,&src,&shakeDst);
+            dst={base.x-shakeSize*.5f-camX+swayX,
+                 base.y-shakeSize-camY,shakeSize,shakeSize};
         }else{
-            SDL_RenderTexture(r,art.oakTree,nullptr,&dst);
+            source={0.f,0.f,sourceW,sourceH};
+        }
+        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
+        // Last 18% of the sprite is its grassy ground footprint.
+        // That bottom strip ALWAYS renders in the pre-hero pass.
+        constexpr float groundFraction=.18f;
+        const float upperRatio=1.f-groundFraction;
+        SDL_FRect upperSrc=source,groundSrc=source;
+        upperSrc.h=source.h*upperRatio;
+        groundSrc.y=source.y+upperSrc.h;
+        groundSrc.h=source.h-upperSrc.h;
+        SDL_FRect upperDst=dst,groundDst=dst;
+        upperDst.h=dst.h*upperRatio;
+        groundDst.y=dst.y+upperDst.h;
+        groundDst.h=dst.h-upperDst.h;
+        if(!foreground){
+            SDL_RenderTexture(r,texture,&groundSrc,&groundDst);
+            if(!treeInFront)SDL_RenderTexture(r,texture,&upperSrc,&upperDst);
+        }else if(treeInFront){
+            SDL_RenderTexture(r,texture,&upperSrc,&upperDst);
         }
     }
 }
