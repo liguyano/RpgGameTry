@@ -412,26 +412,28 @@ void update(World& w,const bool* keys,float dt){
                 }
                 return false;
             };
+            // The original village background (and painted river/cliffs)
+            // has been removed. Preserve collisions only for visible houses,
+            // trees and fountain. Do not use village::blocked() here: it also
+            // includes old terrain polygons and hard map boundaries.
+            auto visibleVillageObstacle=[](Vec2 worldFeet)->bool{
+                if(!sandboxVillageContains(worldFeet))return false;
+                const Vec2 local=sandboxVillageLocal(worldFeet);
+                constexpr float bodyRadius=11.f;
+                for(const auto& shape:village::obstacles())
+                    if(village::inPolygon(local,shape,bodyRadius))return true;
+                return village::fountainBlocked(local,bodyRadius);
+            };
+            auto blocked=[&](Vec2 next)->bool{
+                return sandboxTreeBlocked(w,next,11.f) ||
+                       riverBlocked(next) ||
+                       sandboxWallBlocked(w,next,11.f) ||
+                       visibleVillageObstacle(next);
+            };
             Vec2 next{w.hero.pos.x+dir.x*PLAYER_SPEED*dt,w.hero.pos.y};
-            if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next) &&
-               !sandboxWallBlocked(w,next,11.f) &&
-               !(sandboxVillageContains(next) &&
-                 sandboxVillageLocal(next).x>24.f &&
-                 sandboxVillageLocal(next).y>24.f &&
-                 sandboxVillageLocal(next).x<village::WORLD_W-24.f &&
-                 sandboxVillageLocal(next).y<village::WORLD_H-24.f &&
-                 village::blocked(sandboxVillageLocal(next),11.f)))
-                w.hero.pos.x=next.x;
+            if(!blocked(next))w.hero.pos.x=next.x;
             next={w.hero.pos.x,w.hero.pos.y+dir.y*PLAYER_SPEED*dt};
-            if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next) &&
-               !sandboxWallBlocked(w,next,11.f) &&
-               !(sandboxVillageContains(next) &&
-                 sandboxVillageLocal(next).x>24.f &&
-                 sandboxVillageLocal(next).y>24.f &&
-                 sandboxVillageLocal(next).x<village::WORLD_W-24.f &&
-                 sandboxVillageLocal(next).y<village::WORLD_H-24.f &&
-                 village::blocked(sandboxVillageLocal(next),11.f)))
-                w.hero.pos.y=next.y;
+            if(!blocked(next))w.hero.pos.y=next.y;
             updateSandboxCamera(w);
         }else{
             if(w.largeVillage)village::move(w.hero.pos,{dir.x*PLAYER_SPEED,dir.y*PLAYER_SPEED},dt,8);
