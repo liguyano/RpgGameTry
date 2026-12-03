@@ -918,6 +918,11 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     loadVillageProps(renderer,result);
     loadVillagerFrames(renderer,result);
     result.uiAtlas=loadArt(renderer,"ui.png");
+    result.heartAtlas=loadArt(renderer,"heart.png");
+    if(result.heartAtlas){
+        SDL_SetTextureBlendMode(result.heartAtlas,SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(result.heartAtlas,SDL_SCALEMODE_NEAREST);
+    }else std::cerr<<"heart.png missing; using fallback HP bar\n";
     result.itemsAtlas=loadArt(renderer,"items.png");
     result.goblinAtlas=loadCombatAtlas(renderer,"goblin.png");
     result.swordAtlas=loadCombatAtlas(renderer,"sword_attack.png");
@@ -981,6 +986,7 @@ void destroyArtAssets(ArtAssets& art){
     if(art.fountainWater)SDL_DestroyTexture(art.fountainWater);
     if(art.fountainAnimation)SDL_DestroyTexture(art.fountainAnimation);
     if(art.uiAtlas)SDL_DestroyTexture(art.uiAtlas);
+    if(art.heartAtlas)SDL_DestroyTexture(art.heartAtlas);
     if(art.itemsAtlas)SDL_DestroyTexture(art.itemsAtlas);
     if(art.goblinAtlas)SDL_DestroyTexture(art.goblinAtlas);
     if(art.swordAtlas)SDL_DestroyTexture(art.swordAtlas);
