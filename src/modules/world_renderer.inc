@@ -1724,9 +1724,11 @@ constexpr WoodWallUV woodWallUV(int face){
 // strip, the roof, south face and east face share the same 3D vertices.
 struct WoodWallPoint3 {float x,y,z;};
 constexpr float WOOD_WALL_CELL=32.f;
-constexpr float WOOD_WALL_HEIGHT=32.f;
+constexpr float WOOD_WALL_HEIGHT=22.f; // shorter wall, about 16px visible front
 SDL_FPoint projectWoodWall(WoodWallPoint3 p,Vec2 camera){
-    return {p.x-.375f*p.z-camera.x,p.y-.71875f*p.z-camera.y};
+    // Front-on orthographic camera: height only moves vertices upward.
+    // With no horizontal Z shift the right-hand side is edge-on/invisible.
+    return {p.x-camera.x,p.y-.71875f*p.z-camera.y};
 }
 void drawWoodWall3DQuad(SDL_Renderer* r,Vec2 camera,
                         WoodWallPoint3 a,WoodWallPoint3 b,
@@ -1760,17 +1762,9 @@ void drawWoodWallCube3D(SDL_Renderer* r,Vec2 camera,int cx,int cy,
     constexpr float z=WOOD_WALL_HEIGHT;
     const Uint8 topR=valid?193:225,topG=valid?142:81,topB=valid?95:81;
     const Uint8 frontR=valid?167:191,frontG=valid?112:69,frontB=valid?76:69;
-    const Uint8 sideR=valid?129:163,sideG=valid?84:52,sideB=valid?59:52;
+    (void)eastNeighbor; // still part of the existing neighbor-aware API
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-    // Draw east face first. Its upper edge is exactly the top's eastern edge.
-    if(!eastNeighbor){
-        drawWoodWall3DQuad(r,camera,{x1,y,z},{x1,y1,z},
-            {x1,y1,0.f},{x1,y,0.f},sideR,sideG,sideB,alpha);
-        for(float v:{.25f,.50f,.75f}){
-            const float yy=y+v*WOOD_WALL_CELL;
-            drawWoodWall3DLine(r,camera,{x1,yy,z},{x1,yy,0.f},alpha);
-        }
-    }
+    // The east face is edge-on at this camera angle, so omit it entirely.
     // South/front face is visible only on the southern exterior.
     if(!southNeighbor){
         drawWoodWall3DQuad(r,camera,{x,y1,z},{x1,y1,z},
