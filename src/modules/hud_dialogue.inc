@@ -49,28 +49,59 @@ void drawStoryNotice(SDL_Renderer* renderer,SDL_Texture* notice,float age){
     SDL_SetTextureAlphaMod(notice,alpha);
     SDL_RenderTexture(renderer,notice,nullptr,nullptr);
 }
-// Compact persistent HP bar, kept separate from temporary quest banners.
-void drawHealthBar(SDL_Renderer* r,const World& w){
-    constexpr float x=19.f,y=96.f,width=232.f,height=31.f;
-    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(r,18,26,36,220);
-    SDL_FRect box{x,y,width,height};
-    SDL_RenderFillRect(r,&box);
-    SDL_SetRenderDrawColor(r,209,174,103,255);
-    SDL_RenderRect(r,&box);
-    SDL_SetRenderDrawColor(r,64,37,44,255);
-    SDL_FRect track{x+37.f,y+8.f,143.f,14.f};
+// Five HP per icon. Empty hearts are the base layer, filled hearts are
+// overlaid and horizontally clipped for partial HP (1-4 remaining).
+// The heart PNG has two side-by-side illustrations: left empty, right full.
+void drawHealthBar(SDL_Renderer* r,const World& w,const ArtAssets& art){
+    constexpr int HP_PER_HEART=5;
+    const int maxHp=std::max(0,MAX_HEALTH);
+    const int totalHearts=(maxHp+HP_PER_HEART-1)/HP_PER_HEART;
+    const int hp=std::clamp(w.hero.hp,0,maxHp);
+    constexpr float top=3.f,heartWidth=38.f,heartHeight=34.f,gap=4.f;
+    constexpr float startX=16.f;
+    if(art.heartAtlas){
+        float imageWidth=0.f,imageHeight=0.f;
+        if(SDL_GetTextureSize(art.heartAtlas,&imageWidth,&imageHeight) &&
+           imageWidth>0.f && imageHeight>0.f){
+            // Cropped from the padded original heart.png (1774 x 887).
+            // The two images are the same size and align exactly.
+            constexpr float referenceWidth=1774.f,referenceHeight=887.f;
+            constexpr float sourceX[2]={235.f,915.f};
+            constexpr float sourceY=178.f,sourceW=600.f,sourceH=540.f;
+            const float sx=imageWidth/referenceWidth;
+            const float sy=imageHeight/referenceHeight;
+            const int columns=std::max(1,int((WIDTH-2*startX)/(heartWidth+gap)));
+            for(int index=0;index<totalHearts;++index){
+                const int row=index/columns,col=index%columns;
+                const SDL_FRect dst{startX+float(col)*(heartWidth+gap),
+                                    top+float(row)*(heartHeight+gap),
+                                    heartWidth,heartHeight};
+                SDL_FRect srcEmpty{sourceX[0]*sx,sourceY*sy,sourceW*sx,sourceH*sy};
+                SDL_RenderTexture(r,art.heartAtlas,&srcEmpty,&dst);
+                const int capacity=std::min(HP_PER_HEART,maxHp-index*HP_PER_HEART);
+                const int filled=std::clamp(hp-index*HP_PER_HEART,0,capacity);
+                if(filled>0){
+                    // Overlay at the same destination coordinates. This clips
+                    // the red heart, not the empty heart underneath.
+                    const float fraction=float(filled)/float(HP_PER_HEART);
+                    const SDL_FRect srcFull{sourceX[1]*sx,sourceY*sy,
+                                            sourceW*sx*fraction,sourceH*sy};
+                    const SDL_FRect fillDst{dst.x,dst.y,dst.w*fraction,dst.h};
+                    SDL_RenderTexture(r,art.heartAtlas,&srcFull,&fillDst);
+                }
+            }
+            return;
+        }
+    }
+    // If heart.png is not present, never hide the player's HP entirely.
+    SDL_SetRenderDrawColor(r,33,29,32,220);
+    SDL_FRect track{16.f,5.f,174.f,21.f};
     SDL_RenderFillRect(r,&track);
-    const float fraction=game::clamp(float(w.hero.hp)/float(MAX_HEALTH),0.f,1.f);
-    SDL_SetRenderDrawColor(r,176,50,58,255);
-    SDL_FRect fill{x+39.f,y+10.f,139.f*fraction,10.f};
+    SDL_SetRenderDrawColor(r,198,53,65,255);
+    SDL_FRect fill{18.f,7.f,170.f*(maxHp>0?float(hp)/float(maxHp):0.f),17.f};
     if(fill.w>0.f)SDL_RenderFillRect(r,&fill);
-    SDL_SetRenderDrawColor(r,222,181,112,255);
-    SDL_RenderRect(r,&track);
-    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
-    fillText(r,"HP",int(x+8),int(y+10),2,240,218,186);
-    fillText(r,std::to_string(w.hero.hp)+"/"+std::to_string(MAX_HEALTH),
-             int(x+185),int(y+10),1,243,218,187);
+    fillText(r,std::to_string(hp)+"/"+std::to_string(maxHp),
+             200,8,1,243,218,187);
 }
 
 std::string lowercaseAscii(std::string value){
