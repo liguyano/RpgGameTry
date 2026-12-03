@@ -69,4 +69,20 @@ public:
     bool takeDamage(int amount) noexcept override;
 };
 
+// Ranged zombie: uses separate walking/aiming rows in zombishooter.png.
+class ZombieShooterActor final : public MonsterActor {
+public:
+    ZombieShooterActor() noexcept;
+    float animationTime=0.f;
+    float drawTime=0.f;
+    float cooldown=0.f;
+    float hurtFlash=0.f;
+    float damageFloat=0.f;
+    float stagger=0.f;
+    int lastDamage=0;
+    bool aiming=false;
+    bool moving=false;
+    bool takeDamage(int amount) noexcept override;
+};
+
 } // namespace rpg
