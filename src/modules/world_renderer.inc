@@ -613,7 +613,7 @@ void drawSandboxSlime(SDL_Renderer* r,const World& w,const ArtAssets& art,bool f
         // During a stomp, the slime jumps over the hero rather than
         // disappearing behind the hero's body at equal foot depth.
         const bool overlapping=slime.attacking &&
-            game::distanceSquared(slime.pos,w.hero.pos)<25.f*25.f;
+            game::distanceSquared(slime.pos,w.hero.pos)<38.f*38.f;
         const bool drawInFront=overlapping || slime.pos.y>w.hero.pos.y;
         if(drawInFront!=foreground)continue;
         const float x=slime.pos.x-camX,y=slime.pos.y-camY;
@@ -643,6 +643,39 @@ void drawSandboxSlime(SDL_Renderer* r,const World& w,const ArtAssets& art,bool f
             fillText(r,std::to_string(slime.lastDamage),int(x)-8,
                      int(y)-71-int((.65f-slime.damageFloat)*20.f),
                      1,255,229,144);
+    }
+}
+// zombi.png: 4x4 frames, rows are down, left, right, up.
+void drawSandboxZombies(SDL_Renderer* r,const World& w,const ArtAssets& art,bool foreground){
+    if(!art.zombieAtlas)return;
+    float width=0.f,height=0.f;
+    if(!SDL_GetTextureSize(art.zombieAtlas,&width,&height) ||
+       width<4.f || height<4.f)return;
+    const float cw=width*.25f,ch=height*.25f;
+    const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
+    for(const auto& zombie:w.zombies){
+        if(!zombie.alive())continue;
+        if((zombie.pos.y>w.hero.pos.y)!=foreground)continue;
+        const float x=zombie.pos.x-camX,y=zombie.pos.y-camY;
+        if(x<-80.f || x>WIDTH+80.f || y<-90.f || y>HEIGHT+80.f)continue;
+        const Vec2 d=zombie.facing;
+        const int row=std::abs(d.x)>std::abs(d.y)?(d.x<0.f?1:2):(d.y<0.f?3:0);
+        const int frame=int(zombie.animationTime*6.f)%4;
+        const SDL_FRect src{float(frame)*cw,float(row)*ch,cw,ch};
+        const SDL_FRect dst{x-26.f,y-62.f,52.f,64.f};
+        if(zombie.hurtFlash>0.f)
+            SDL_SetTextureColorMod(art.zombieAtlas,255,135,135);
+        SDL_RenderTexture(r,art.zombieAtlas,&src,&dst);
+        SDL_SetTextureColorMod(art.zombieAtlas,255,255,255);
+        SDL_SetRenderDrawColor(r,38,42,37,255);
+        const SDL_FRect bg{x-24.f,y-68.f,48.f,5.f};
+        SDL_RenderFillRect(r,&bg);
+        SDL_SetRenderDrawColor(r,190,68,68,255);
+        const SDL_FRect hp{x-23.f,y-67.f,46.f*float(zombie.hp)/65.f,3.f};
+        SDL_RenderFillRect(r,&hp);
+        if(zombie.damageFloat>0.f)
+            fillText(r,std::to_string(zombie.lastDamage),int(x)-8,int(y)-85,
+                     1,255,236,160);
     }
 }
 void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foreground){
