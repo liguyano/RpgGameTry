@@ -1686,25 +1686,81 @@ void drawFootstepParticles(SDL_Renderer* renderer,
 }
 // Render each 32px-grid wooden cube using a cropped transparent wall.png.
 // The feet align with the grid cell; front pieces are rendered after hero.
+// Polygon-clipped cube faces: rectangular SDL_RenderTexture source crops
+// cut the sloping top edge flat, leaving a row of visible "boxes".
+// These two masks follow the cube perspective instead of a rectangle.
+// A neighbor below covers the front face, a neighbor on the right covers
+// the right-side face. UVs are sampled from the ORIGINAL full crop, so the
+// remaining top texture does not stretch when two walls touch.
 void drawWoodWallSprite(SDL_Renderer* r,SDL_Texture* texture,
                         Vec2 world,Vec2 camera,
                         bool coveredFront=false,bool coveredRight=false){
     if(!texture)return;
-    float tw=0.f,th=0.f;
-    if(!SDL_GetTextureSize(texture,&tw,&th)||tw<=0.f||th<=0.f)return;
-    // The cube projects to 48x55px, although its floor cell is 32x32px.
-    // An adjacent block below occludes the lower 23px of the rear cube;
-    // an adjacent block on the right occludes its rightmost 16px.
-    // Crop both source AND destination so the texture is not stretched.
+    // Local coordinates of the original 48x55 pixel wall sprite.
     constexpr float fullW=48.f,fullH=55.f;
-    const float visibleW=coveredRight?32.f:fullW;
-    const float visibleH=coveredFront?32.f:fullH;
-    const SDL_FRect src{tw*.18f,th*.17f,
-                        tw*.61f*(visibleW/fullW),
-                        th*.66f*(visibleH/fullH)};
-    const SDL_FRect dst{world.x-camera.x-24.f,
-                        world.y-camera.y-55.f,visibleW,visibleH};
-    SDL_RenderTexture(r,texture,&src,&dst);
+    std::array<SDL_FPoint,8> polygon{};
+    int count=0;
+    if(coveredRight){
+        // Bevel on the cube's top-right: (40,0) -> (32,18).
+        // Its right face is covered by the next block.
+        polygon[0]={0.f,0.f};
+        polygon[1]={40.f,0.f};
+        polygon[2]={32.f,18.f};
+        polygon[3]={32.f,fullH};
+        polygon[4]={0.f,fullH};
+        count=5;
+    }else{
+        polygon[0]={0.f,0.f};
+        polygon[1]={fullW,0.f};
+        polygon[2]={fullW,fullH};
+        polygon[3]={0.f,fullH};
+        count=4;
+    }
+    if(coveredFront){
+        // Top/front seam is slightly diagonal in the sprite perspective.
+        // Keep the upper face; hide the lower front under the next row.
+        // Clip by y + x/8 <= 21 (not a horizontal rectangular crop).
+        std::array<SDL_FPoint,8> clipped{};
+        int out=0;
+        auto edgeValue=[](SDL_FPoint point){
+            return point.y+point.x*.125f-21.f;
+        };
+        for(int i=0;i<count;++i){
+            const SDL_FPoint a=polygon[i],b=polygon[(i+1)%count];
+            const float da=edgeValue(a),db=edgeValue(b);
+            const bool insideA=da<=0.f,insideB=db<=0.f;
+            if(insideA && out<int(clipped.size()))clipped[size_t(out++)]=a;
+            if(insideA!=insideB && out<int(clipped.size())){
+                const float t=da/(da-db);
+                clipped[size_t(out++)]={
+                    a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t
+                };
+            }
+        }
+        polygon=clipped;
+        count=out;
+    }
+    if(count<3)return;
+    // Fan triangulation with correct uncut texture UVs, no target texture,
+    // no readback, and no extra render passes or per-block heap allocations.
+    std::array<SDL_Vertex,18> triangles{};
+    int vertices=0;
+    const float screenX=world.x-camera.x-24.f;
+    const float screenY=world.y-camera.y-55.f;
+    auto vertex=[&](SDL_FPoint pt){
+        SDL_Vertex result{};
+        result.position={screenX+pt.x,screenY+pt.y};
+        result.color={1.f,1.f,1.f,1.f};
+        result.tex_coord={.18f+.61f*pt.x/fullW,
+                          .17f+.66f*pt.y/fullH};
+        return result;
+    };
+    for(int i=1;i<count-1;++i){
+        triangles[size_t(vertices++)]=vertex(polygon[0]);
+        triangles[size_t(vertices++)]=vertex(polygon[i]);
+        triangles[size_t(vertices++)]=vertex(polygon[i+1]);
+    }
+    SDL_RenderGeometry(r,texture,triangles.data(),vertices,nullptr,0);
 }
 void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
                         const ArtAssets& art,bool foreground){
