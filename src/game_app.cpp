@@ -11,6 +11,7 @@
 #include "sandbox_pathfinding.h"
 #include "east_battle_map.h"
 #include "footstep_particles.h"
+#include "day_night.h"
 #include <SDL3/SDL.h>
 // SDL_main.h belongs only to the actual entry-point source, main.cpp.
 #if RPG_HAS_SDL3_TTF
@@ -496,6 +497,12 @@ int GameApplication::run(int argc,char** argv){
             drawAnimatedFountain(renderer,art,camera,world.hero.pos.y,world.time,true);
             drawVillagePopulation(renderer,art,world,camera,true);
         }
+        // Lighting comes after every world sprite (including the player and
+        // foreground trees), but before HUD/menus so text stays readable.
+        if(world.scene==Scene::SANDBOX ||
+           world.scene==Scene::VILLAGE ||
+           world.scene==Scene::OUTSKIRTS)
+            drawNightTint(renderer,world.time);
         fillText(renderer,world.skeletalMode?"F4 OLD BONES":"F4 PAPER DOLL",
                  12,HEIGHT-22,2,world.skeletalMode?130:201,
                  world.skeletalMode?239:202,165);
