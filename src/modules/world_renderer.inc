@@ -656,9 +656,9 @@ void drawSandboxHighGrass(SDL_Renderer* r,World& w,const ArtAssets& art,bool for
         const int patchX=int(std::floor(double(tx)/4.0));
         const int patchY=int(std::floor(double(ty)/4.0));
         const uint32_t patch=sandboxNoise(patchX,patchY,w.sandboxSeed^0xABCD7123U);
-        if(patch%100U>=36U)continue;
+        if(patch%100U>=24U)continue;
         const uint32_t h=sandboxNoise(tx,ty,w.sandboxSeed^0x51AB916BU);
-        if(h%100U>=27U || sandboxTileAt(w,tx,ty)!=0)continue;
+        if(h%100U>=17U || sandboxTileAt(w,tx,ty)!=0)continue;
         const float baseX=float(tx*SANDBOX_TILE+7+int((h>>9)%19U));
         const float baseY=float(ty*SANDBOX_TILE+13+int((h>>17)%15U));
         if((baseY>w.hero.pos.y)!=foreground)continue;
@@ -683,7 +683,7 @@ void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art){
     for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
         if(sandboxTileAt(const_cast<World&>(w),tx,ty)!=0)continue;
         const uint32_t h=sandboxNoise(tx,ty,w.sandboxSeed^0x6A455U);
-        if(h%100U>=27U)continue;
+        if(h%100U>=12U)continue;
         const size_t variant=size_t((h>>8)%uint32_t(art.grassTufts.size()));
         SDL_Texture* texture=art.grassTufts[variant];
         if(!texture)continue;
