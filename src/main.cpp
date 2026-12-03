@@ -285,6 +285,7 @@ int main(int argc,char** argv){
             drawSandbox(renderer,world,art);
             drawSandboxRiver(renderer,world);
             drawSandboxTrees(renderer,world,art,false);
+            drawSandboxWallEnclosure(renderer,world,art,false);
             drawSandboxHighGrass(renderer,world,art,false);
         }else if(world.scene==Scene::VILLAGE){
             if(world.largeVillage && art.village){
@@ -415,6 +416,7 @@ int main(int argc,char** argv){
         if(world.scene==Scene::SANDBOX){
             drawSandboxHighGrass(renderer,world,art,true);
             drawSandboxTrees(renderer,world,art,true);
+            drawSandboxWallEnclosure(renderer,world,art,true);
         }
         if(world.scene==Scene::SHOP)
             drawShopFurniture(renderer,art,world.hero.pos.y,true);
