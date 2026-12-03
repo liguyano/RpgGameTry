@@ -3,8 +3,13 @@
 void goVillage(World& w){
     if(w.largeVillage){
         w.scene=Scene::SANDBOX;
-        w.hero.pos=sandboxVillageWorld(village::pos(405.f,385.f));
-        w.hero.facing={0.f,1.f};w.hero.moving=false;
+        // North-gate preview: show the outside slime immediately on arrival.
+        w.hero.pos={GATE_X,WALL_TOP+48.f};
+        w.slimePos={GATE_X+35.f,WALL_TOP-78.f};
+        w.slimeDirection=0;
+        w.slimeDirectionTime=0.f;
+        w.slimeAnimTime=0.f;
+        w.hero.facing={0.f,-1.f};w.hero.moving=false;
         w.dialogue.clear();updateSandboxCamera(w);return;
     }
     w.scene=Scene::VILLAGE;
@@ -73,18 +78,23 @@ void spawnTestEnemies(World& w){
 }
 void enterSandbox(World& w){
     w.scene=Scene::SANDBOX;
-    // Hill test spawn: begin directly in front of the south-facing ramp.
-    // Its climbable entrance is x=216..286, y=22; standing at y=58
-    // places the ramp and cliff clearly on screen without clipping into them.
-    w.hero.pos={(HILL_RAMP_LEFT+HILL_RAMP_RIGHT)*.5f,HILL_RAMP_END+36.f};
+    // Test both the north gate and the slime outside it on the first screen.
+    w.hero.pos={GATE_X,WALL_TOP+48.f};
+    w.slimePos={GATE_X+35.f,WALL_TOP-78.f};
+    w.slimeDirection=0;
+    w.slimeDirectionTime=0.f;
+    w.slimeAnimTime=0.f;
     w.hero.facing={0.f,-1.f};
     w.hero.moving=false;
     w.dialogue.clear();
     w.enemies.clear();
     w.arrows.clear();
     updateSandboxCamera(w);
-    // Generate the first chunk immediately so entry visibly changes scenes.
-    ensureSandboxChunk(w,0,0);
+    // Preload the actual spawn location, not the old origin chunk.
+    const int tx=int(std::floor(w.hero.pos.x/float(SANDBOX_TILE)));
+    const int ty=int(std::floor(w.hero.pos.y/float(SANDBOX_TILE)));
+    ensureSandboxChunk(w,int(std::floor(double(tx)/SANDBOX_CHUNK_TILES)),
+                       int(std::floor(double(ty)/SANDBOX_CHUNK_TILES)));
 }
 void goOutskirts(World& w){
     w.scene=Scene::OUTSKIRTS;
