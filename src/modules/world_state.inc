@@ -266,6 +266,7 @@ struct ArtAssets {
     SDL_Texture* fountainWater=nullptr;
     SDL_Texture* fountainAnimation=nullptr;
     SDL_Texture* uiAtlas=nullptr;
+    SDL_Texture* heartAtlas=nullptr;
     SDL_Texture* itemsAtlas=nullptr;
     SDL_Texture* shopBackground=nullptr;
     SDL_Texture* goblinAtlas=nullptr;
