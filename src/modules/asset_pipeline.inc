@@ -872,6 +872,15 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.oakTreeShake=loadArt(renderer,"oak_tree_shake.png");
     result.axeSwing=loadArt(renderer,"axe_wave.png");
     result.wood=loadArt(renderer,"wood.png");
+    result.slimeAtlas=loadArt(renderer,"slam.png");
+    if(result.slimeAtlas){
+        SDL_SetTextureBlendMode(result.slimeAtlas,SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(result.slimeAtlas,SDL_SCALEMODE_NEAREST);
+        float sw=0.f,sh=0.f;
+        SDL_GetTextureSize(result.slimeAtlas,&sw,&sh);
+        std::cerr<<"Slime patrol atlas: "<<int(sw)<<"x"<<int(sh)
+                 <<" (8 horizontal animation frames)\n";
+    }else std::cerr<<"slam.png missing; slime patrol preview disabled\n";
     result.grassTufts=loadGrassTufts(renderer);
     result.sandboxDoor=loadArt(renderer,"door.png");
     if(result.sandboxDoor)SDL_SetTextureBlendMode(result.sandboxDoor,SDL_BLENDMODE_BLEND);
@@ -938,6 +947,7 @@ void destroyArtAssets(ArtAssets& art){
     if(art.highGrass)SDL_DestroyTexture(art.highGrass);
     if(art.sandboxWall)SDL_DestroyTexture(art.sandboxWall);
     if(art.sandboxDoor)SDL_DestroyTexture(art.sandboxDoor);
+    if(art.slimeAtlas)SDL_DestroyTexture(art.slimeAtlas);
     for(SDL_Texture* t:{art.home,art.village,art.outskirts,art.oakTree,
                        art.oakTreeShake,art.axeSwing,art.wood,art.hero,art.father,art.mother,art.lily})
         if(t)SDL_DestroyTexture(t);
