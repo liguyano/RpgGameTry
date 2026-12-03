@@ -873,6 +873,9 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.axeSwing=loadArt(renderer,"axe_wave.png");
     result.wood=loadArt(renderer,"wood.png");
     result.grassTufts=loadGrassTufts(renderer);
+    result.sandboxWall=loadArt(renderer,"wall.png");
+    if(result.sandboxWall)SDL_SetTextureBlendMode(result.sandboxWall,SDL_BLENDMODE_BLEND);
+    else std::cerr<<"wall.png missing; test enclosure disabled\\n";
     result.highGrass=loadArt(renderer,"high_grass.png");
     if(result.highGrass)SDL_SetTextureBlendMode(result.highGrass,SDL_BLENDMODE_BLEND);
     else std::cerr<<"high_grass.png missing; tall grass disabled\n";
@@ -930,6 +933,7 @@ void destroyArtAssets(ArtAssets& art){
     for(SDL_Texture* t:art.grassTufts)if(t)SDL_DestroyTexture(t);
     art.grassTufts.clear();
     if(art.highGrass)SDL_DestroyTexture(art.highGrass);
+    if(art.sandboxWall)SDL_DestroyTexture(art.sandboxWall);
     for(SDL_Texture* t:{art.home,art.village,art.outskirts,art.oakTree,
                        art.oakTreeShake,art.axeSwing,art.wood,art.hero,art.father,art.mother,art.lily})
         if(t)SDL_DestroyTexture(t);
