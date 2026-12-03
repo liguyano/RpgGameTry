@@ -3,11 +3,11 @@
 #include <cmath>
 
 // Smooth outdoor lighting cycle; all values are game seconds.
-// Day lasts 12 minutes, night lasts 24 minutes (36 minutes total).
+// Day lasts 12 minutes, night lasts 12 minutes (24 minutes total).
 // Sunset is the final minute of day; dawn is the final minute of night.
 namespace day_night {
 inline constexpr float DAY_SECONDS=12.f*60.f;
-inline constexpr float NIGHT_SECONDS=24.f*60.f;
+inline constexpr float NIGHT_SECONDS=12.f*60.f;
 inline constexpr float CYCLE_SECONDS=DAY_SECONDS+NIGHT_SECONDS;
 inline constexpr float SUNSET_START=DAY_SECONDS-60.f;
 inline constexpr float NIGHT_START=DAY_SECONDS;
