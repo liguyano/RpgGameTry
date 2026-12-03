@@ -7,7 +7,7 @@ ActorKind VillagerActor::kind() const noexcept { return ActorKind::Villager; }
 game::Vec2 VillagerActor::location() const noexcept { return position; }
 
 ActorKind MonsterActor::kind() const noexcept { return ActorKind::Monster; }
-game::Vec2 MonsterActor::location() const noexcept { return position; }
+game::Vec2 MonsterActor::location() const noexcept { return pos; }
 bool MonsterActor::alive() const noexcept { return hp>0; }
 bool MonsterActor::takeDamage(int amount) noexcept {
     if(!alive() || amount<=0)return false;
@@ -16,7 +16,7 @@ bool MonsterActor::takeDamage(int amount) noexcept {
 }
 
 SlimeActor::SlimeActor() noexcept {
-    position={-1603.f,-943.f}; // North gate, outside the village wall.
+    pos={-1603.f,-943.f}; // North gate, outside the village wall.
     hp=45;
 }
 bool SlimeActor::takeDamage(int amount) noexcept {
