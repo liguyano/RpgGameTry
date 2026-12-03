@@ -403,10 +403,10 @@ void updateSandboxSlime(World& w,float dt){
     const Vec2 dir=headings[w.slimeDirection];
     const Vec2 next{w.slimePos.x+dir.x*SPEED*dt,
                     w.slimePos.y+dir.y*SPEED*dt};
-    // Keep this animation preview just outside the east wall, on walkable
-    // ground. Existing tree, wall, river and cliff collisions also apply.
-    if(next.x>WALL_RIGHT+45.f && next.x<-80.f &&
-       next.y>WALL_TOP+110.f && next.y<WALL_BOTTOM-100.f &&
+    // Patrol outside the NORTH gate. Stay within sight of its doorway
+    // instead of wandering beyond the current test camera.
+    if(next.x>GATE_X-180.f && next.x<GATE_X+180.f &&
+       next.y>WALL_TOP-230.f && next.y<WALL_TOP-35.f &&
        !sandboxWallBlocked(w,next,14.f) &&
        !sandboxTreeBlocked(w,next,14.f) &&
        !sandboxHillBlocked(w.slimePos,next,14.f) &&
