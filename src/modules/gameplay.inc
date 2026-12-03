@@ -517,7 +517,7 @@ bool sandboxSpawnPosition(World& w,Vec2& out){
     for(int attempt=0;attempt<28;++attempt){
         const float radians=6.28318530718f*
             float((seed+uint32_t(attempt)*2654435761U)%65536U)/65536.f;
-        const float distance=235.f+float((seed>>9)+uint32_t(attempt)*97U)%165U;
+        const float distance=235.f+float(((seed>>9)+uint32_t(attempt)*97U)%165U);
         const Vec2 pos{w.hero.pos.x+std::cos(radians)*distance,
                        w.hero.pos.y+std::sin(radians)*distance};
         if(sandboxSlimeWorldBlocked(w,pos,pos))continue;
