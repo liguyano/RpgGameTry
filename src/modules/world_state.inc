@@ -173,6 +173,7 @@ struct World {
     std::unordered_map<uint64_t,SandboxTreeState> sandboxTreeStates;
     std::vector<WoodDrop> woodDrops;
     Vec2 sandboxCamera{};
+    bool returnToIntegratedVillage=false;
     float horizontalGateOpenedAt=-1000.f;
     float horizontalGateUntil=-1000.f;
     float verticalGateUntil=-1000.f;
