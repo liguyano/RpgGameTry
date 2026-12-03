@@ -159,42 +159,65 @@ void drawSandboxRiver(SDL_Renderer* r,const World& w){
         const float cx=sandboxRiverCenter(wy)-camX;
         const float half=sandboxRiverHalfWidth(wy);
         if(cx+half+12.f<0.f || cx-half-12.f>WIDTH)continue;
-        const float sy=wy-camY;
-        const float left=cx-half;
-        // A slightly irregular riverbed band and warm muddy bank.
-        SDL_FRect bank{left-7.f,sy,half*2.f+14.f,3.2f};
-        SDL_SetRenderDrawColor(r,119,114,73,255);
+        const float sy=wy-camY, left=cx-half;
+        // Warm riverbed margin and subtle shallow-water shelf.
+        SDL_FRect bank{left-8.f,sy,half*2.f+16.f,3.2f};
+        SDL_SetRenderDrawColor(r,112,105,72,255);
         SDL_RenderFillRect(r,&bank);
-        SDL_FRect water{left,sy,half*2.f,3.2f};
-        const int shift=int(6.f*std::sin(wy/40.f-w.time*1.6f));
-        SDL_SetRenderDrawColor(r,Uint8(39+shift/3),
-                               Uint8(109+shift),Uint8(144+shift),255);
-        SDL_RenderFillRect(r,&water);
-        SDL_FRect shallowL{left,sy,9.f,3.2f};
-        SDL_FRect shallowR{cx+half-9.f,sy,9.f,3.2f};
-        SDL_SetRenderDrawColor(r,72,150,163,255);
-        SDL_RenderFillRect(r,&shallowL);
-        SDL_RenderFillRect(r,&shallowR);
+        SDL_FRect outer{left-3.f,sy,half*2.f+6.f,3.2f};
+        SDL_SetRenderDrawColor(r,69,134,145,255);
+        SDL_RenderFillRect(r,&outer);
+        // Multiple moving frequencies form coherent bands of light and shadow.
+        // Stable world Y means scrolling the camera does not reset animation.
+        const float slow=std::sin(wy/62.f-w.time*.85f);
+        const float medium=std::sin(wy/23.f-w.time*1.75f);
+        const float fine=std::sin(wy/10.f-w.time*2.5f);
+        const float shade=slow*10.f+medium*5.f+fine*2.f;
+        SDL_FRect surface{left,sy,half*2.f,3.2f};
+        SDL_SetRenderDrawColor(r,Uint8(std::clamp(43.f+shade*.36f,0.f,255.f)),
+                                Uint8(std::clamp(112.f+shade,0.f,255.f)),
+                                Uint8(std::clamp(145.f+shade*.9f,0.f,255.f)),255);
+        SDL_RenderFillRect(r,&surface);
+        // Darker channel in the centre, not a hard-edged single blue block.
+        const float deepWidth=half*1.08f;
+        SDL_FRect deep{cx-deepWidth*.5f,sy,deepWidth,3.2f};
+        const float deepShade=slow*4.f+medium*2.f;
+        SDL_SetRenderDrawColor(r,Uint8(32+int(deepShade*.3f)),
+                                Uint8(94+int(deepShade)),
+                                Uint8(133+int(deepShade)),255);
+        SDL_RenderFillRect(r,&deep);
+        // Shallow banks on both sides soften the river boundary.
+        SDL_SetRenderDrawColor(r,82,163,171,255);
+        SDL_FRect nearL{left,sy,12.f,3.2f};
+        SDL_FRect nearR{cx+half-12.f,sy,12.f,3.2f};
+        SDL_RenderFillRect(r,&nearL);
+        SDL_RenderFillRect(r,&nearR);
+        SDL_SetRenderDrawColor(r,101,181,177,255);
+        SDL_FRect foamL{left,sy,2.5f,3.2f};
+        SDL_FRect foamR{cx+half-2.5f,sy,2.5f,3.2f};
+        SDL_RenderFillRect(r,&foamL);
+        SDL_RenderFillRect(r,&foamR);
     }
-    // The highlights travel south (positive world Y). Integer wrap prevents
-    // floating shimmer when the camera moves, and only visible water is drawn.
-    const float phase=std::fmod(std::max(0.f,w.time)*27.f,43.f);
-    const int bandStart=int(std::floor(camY/43.f))-2;
-    const int bandEnd=int(std::ceil((camY+HEIGHT)/43.f))+2;
+    // Highlights loop downstream without jumping at wrap boundaries.
+    // Each logical wave keeps its world-space offset; only visible waves draw.
+    constexpr float spacing=31.f, speed=23.f;
+    const float displacement=std::fmod(std::max(0.f,w.time)*speed,spacing);
+    const int bandStart=int(std::floor((camY-displacement)/spacing))-2;
+    const int bandEnd=int(std::ceil((camY+HEIGHT-displacement)/spacing))+2;
     for(int band=bandStart;band<=bandEnd;band++){
-        const float wy=float(band)*43.f+phase;
+        const float wy=float(band)*spacing+displacement;
         if(wy<camY-20.f || wy>camY+HEIGHT+20.f)continue;
         const uint32_t h=sandboxNoise(band,17,w.sandboxSeed^0x72697665U);
         const float cx=sandboxRiverCenter(wy);
         const float half=sandboxRiverHalfWidth(wy);
         const float x=cx+(float(int(h%101U)-50)/100.f)*(half*1.45f);
-        if(!sandboxRiverNear(x,wy,-11.f))continue;
+        if(!sandboxRiverNear(x,wy,-10.f))continue;
         const float sx=x-camX,sy=wy-camY;
-        const float len=8.f+float((h>>8)%14U);
-        SDL_SetRenderDrawColor(r,150,206,210,215);
+        const float len=11.f+float((h>>8)%19U);
+        SDL_SetRenderDrawColor(r,159,212,214,195);
         SDL_RenderLine(r,sx-len*.5f,sy,sx+len*.5f,sy-2.f);
         if((h&3U)==0U){
-            SDL_SetRenderDrawColor(r,209,230,220,190);
+            SDL_SetRenderDrawColor(r,215,235,226,175);
             SDL_RenderLine(r,sx-len*.30f,sy+4.f,sx+len*.15f,sy+3.f);
         }
     }
