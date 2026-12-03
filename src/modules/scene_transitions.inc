@@ -1,6 +1,10 @@
 // scene_transitions.inc — implementation fragment; included inside main.cpp's anonymous namespace.
 // Keep the relative include order when refactoring dependencies.
 void goVillage(World& w){
+    // Start the test sunset at the moment the hero first leaves the cottage.
+    // Re-entering and leaving later must not restart the cycle.
+    if(w.scene==Scene::HOME && w.firstOutdoorTime<0.f)
+        w.firstOutdoorTime=w.time;
     if(w.largeVillage){
         w.scene=Scene::SANDBOX;
         // North-gate preview: show the outside slime immediately on arrival.
