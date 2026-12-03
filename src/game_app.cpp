@@ -10,7 +10,7 @@
 #include "east_battle_map.h"
 #include "footstep_particles.h"
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_main.h>
+// SDL_main.h belongs only to the actual entry-point source, main.cpp.
 #if RPG_HAS_SDL3_TTF
 #include <SDL3_ttf/SDL_ttf.h>
 #endif
