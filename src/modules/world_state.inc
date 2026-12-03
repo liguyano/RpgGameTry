@@ -175,6 +175,8 @@ struct World {
     std::unordered_map<ChunkCoord,SandboxChunk,ChunkCoordHash> sandboxChunks;
     std::unordered_map<uint64_t,SandboxTreeState> sandboxTreeStates;
     std::vector<WoodDrop> woodDrops;
+    std::unordered_set<uint64_t> builtWoodWalls;
+    bool buildingWoodWall=false;
     // Each slime owns independent health, bounce phase, AI and attack timers.
     std::vector<rpg::SlimeActor> slimes;
     std::vector<rpg::ZombieActor> zombies;
@@ -212,8 +214,8 @@ struct World {
     float inventoryMouseX=0.f,inventoryMouseY=0.f;
     bool fatherSwordReceived=false; // father gives his old sword only once
     // A new adventurer owns ordinary food, not a collection of rare gear.
-    std::array<int,24> bag{{15,16,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}};
-    std::array<int,24> bagCount{{1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}};
+    std::array<int,24> bag{{15,16,19,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}};
+    std::array<int,24> bagCount{{1,1,12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}};
     std::array<int,6> equipped{{0,0,0,18,0,0}}; // simple tunic: DEF +1
     std::array<int,8> quickSlots{{0,0,0,0,0,0,0,0}};
     std::array<int,8> quickCount{{0,0,0,0,0,0,0,0}};
@@ -249,6 +251,7 @@ struct ArtAssets {
     SDL_Texture* oakTreeShake=nullptr;
     SDL_Texture* axeSwing=nullptr;
     SDL_Texture* wood=nullptr;
+    SDL_Texture* woodWall=nullptr;
     std::vector<SDL_Texture*> grassTufts;
     SDL_Texture* highGrass=nullptr;
     SDL_Texture* sandboxWall=nullptr;
