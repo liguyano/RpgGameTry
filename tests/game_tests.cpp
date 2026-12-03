@@ -63,7 +63,10 @@ int main() {
     assert(!village::blocked(village::pos(120,560))); // old decorative wall
     assert(!village::blocked(village::pos(100,150))); // old northwest forest polygon
     assert(!village::blocked(village::pos(1490,150))); // old northeast forest polygon
-    assert(village::blocked(village::pos(872,440))); // lower half of oak
+    // The oak was moved away from the buildings. Test its current footprint
+    // rather than the previous tree's obsolete collision coordinates.
+    assert(village::blocked(village::pos(1195,465))); // relocated oak trunk
+    assert(!village::blocked(village::pos(872,440))); // old tree footprint cleared
     assert(!village::blocked(village::pos(405,210))); // roof is passable / occluded visually
     assert(!village::blocked(village::pos(850,360))); // upper crown is passable
     assert(village::blocked(village::pos(400,260))); // house's lower half is solid
