@@ -84,6 +84,69 @@ bool sandboxSlimeWorldBlocked(World& w,Vec2 from,Vec2 p){
     }
     return false;
 }
+// Experimental wooden-wall building: P toggles mode; left-click places
+// one wall on a 32px outdoor grid, consuming one wood from inventory.
+bool canPlaceWoodWall(World& w,int cellX,int cellY){
+    if(w.scene!=Scene::SANDBOX)return false;
+    constexpr float CELL=32.f;
+    const Vec2 center{(float(cellX)+.5f)*CELL,
+                      (float(cellY)+.5f)*CELL};
+    if(w.builtWoodWalls.count(woodWallKey(cellX,cellY)))return false;
+    if(sandboxVillageContains(center,45.f))return false;
+    if(game::distanceSquared(center,w.hero.pos)>220.f*220.f)return false;
+    // Don't trap the player in a newly created block.
+    if(std::abs(center.x-w.hero.pos.x)<27.f &&
+       std::abs(center.y-w.hero.pos.y)<27.f)return false;
+    if(sandboxSlimeWorldBlocked(w,center,center))return false;
+    // A whole 32px cell must be clear, not only its center.
+    for(const Vec2 sample : {Vec2{-12.f,-12.f},Vec2{12.f,-12.f},
+                             Vec2{-12.f,12.f},Vec2{12.f,12.f}}){
+        const Vec2 p{center.x+sample.x,center.y+sample.y};
+        if(sandboxSlimeWorldBlocked(w,center,p))return false;
+    }
+    for(const auto& e:w.slimes)
+        if(e.alive() && std::abs(e.pos.x-center.x)<29.f &&
+           std::abs(e.pos.y-center.y)<29.f)return false;
+    for(const auto& e:w.zombies)
+        if(e.alive() && std::abs(e.pos.x-center.x)<29.f &&
+           std::abs(e.pos.y-center.y)<29.f)return false;
+    for(const auto& e:w.shooters)
+        if(e.alive() && std::abs(e.pos.x-center.x)<29.f &&
+           std::abs(e.pos.y-center.y)<29.f)return false;
+    return true;
+}
+int woodInBag(const World& w){
+    int count=0;
+    for(size_t i=0;i<w.bag.size();++i)
+        if(w.bag[i]==equipment::WOOD_ID)count+=w.bagCount[i];
+    return count;
+}
+bool placeWoodWall(World& w,Vec2 screen){
+    if(w.scene!=Scene::SANDBOX || !w.buildingWoodWall)return false;
+    const Vec2 camera{w.hero.pos.x-WIDTH*.5f,
+                      w.hero.pos.y-HEIGHT*.5f};
+    const int cellX=int(std::floor((screen.x+camera.x)/32.f));
+    const int cellY=int(std::floor((screen.y+camera.y)/32.f));
+    if(!canPlaceWoodWall(w,cellX,cellY)){
+        w.sandboxActionMessage="CANNOT BUILD HERE";
+        w.sandboxActionMessageTimer=1.6f;
+        return false;
+    }
+    if(woodInBag(w)<=0){
+        w.sandboxActionMessage="NEED WOOD";
+        w.sandboxActionMessageTimer=1.6f;
+        return false;
+    }
+    for(size_t i=0;i<w.bag.size();++i){
+        if(w.bag[i]!=equipment::WOOD_ID || w.bagCount[i]<=0)continue;
+        if(--w.bagCount[i]==0)w.bag[i]=0;
+        break;
+    }
+    w.builtWoodWalls.insert(woodWallKey(cellX,cellY));
+    w.sandboxActionMessage="WOOD WALL BUILT";
+    w.sandboxActionMessageTimer=1.4f;
+    return true;
+}
 // Declared below after the terrain helper definitions.
 void updateSandboxCamera(World& w);
 
