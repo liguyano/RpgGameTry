@@ -97,6 +97,7 @@ void beginBattle(World& w){
 }
 void interact(World& w){
     if(!w.dialogue.empty()){w.dialogue.clear();return;}
+    if(interactSandboxGate(w))return;
     if(w.scene==Scene::SHOP){
         if(shop::nearDoor(w.hero.pos)){exitShop(w);return;}
         if(shop::nearMerchant(w.hero.pos)){w.shopMenu=true;return;}
