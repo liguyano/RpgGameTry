@@ -61,5 +61,12 @@ public:
 
     bool takeDamage(int amount) noexcept override;
 };
+class ZombieActor final : public MonsterActor {
+public:
+    ZombieActor() noexcept;
+    float animationTime=0.f,attackCooldown=0.f,hurtFlash=0.f,stagger=0.f,damageFloat=0.f;
+    int lastDamage=0;
+    bool takeDamage(int amount) noexcept override;
+};
 
 } // namespace rpg
