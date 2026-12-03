@@ -55,6 +55,12 @@ bool damageSandboxSlime(World& w,rpg::SlimeActor& slime,int amount){
     if(!slime.alive())++w.hero.kills;
     return true;
 }
+bool damageSandboxZombie(World& w,rpg::ZombieActor& zombie,int amount){
+    if(w.scene!=Scene::SANDBOX || !zombie.alive() || amount<=0)return false;
+    zombie.takeDamage(amount);
+    if(!zombie.alive())++w.hero.kills;
+    return true;
+}
 // One common collision test for slime pathing, based on the current map.
 bool sandboxSlimeWorldBlocked(World& w,Vec2 from,Vec2 p){
     if(p.x<GATE_X-260.f || p.x>GATE_X+260.f ||
@@ -147,6 +153,10 @@ void attack(World& w){
             if(slime.alive() &&
                combat::swordHits(w.hero.pos,w.hero.facing,slime.pos))
                 damageSandboxSlime(w,slime,dealt);
+        for(auto& zombie:w.zombies)
+            if(zombie.alive() &&
+               combat::swordHits(w.hero.pos,w.hero.facing,zombie.pos))
+                damageSandboxZombie(w,zombie,dealt);
         return;
     }
     if(w.scene!=Scene::OUTSKIRTS || w.story<9)return;
@@ -313,6 +323,13 @@ void updateArrows(World& w,float dt){
                     hitEnemy=true;
                     remove=true;
                     break;
+                }
+                if(!remove)for(auto& zombie:w.zombies){
+                    if(!zombie.alive() ||
+                       game::distanceSquared(it->pos,zombie.pos)>=25.f*25.f)
+                        continue;
+                    damageSandboxZombie(w,zombie,it->damage);
+                    hitEnemy=true;remove=true;break;
                 }
                 if(remove)break;
             }
@@ -487,8 +504,19 @@ void updateSandboxSlime(World& w,float dt){
         // A slime physically overlaps the hero, then stomps repeatedly.
         // The jump is visual only; horizontal movement still obeys walls,
         // trees, river banks, cliffs and village prop collision.
-        if(distance<25.f){
-            slime.attacking=true;
+        if(distance<38.f){
+            // First contact inflicts damage without forcing a wind-up stop.
+            if(!slime.attacking){
+                slime.attacking=true;
+                slime.bounceTime=0.f;
+                if(w.hero.hurtTimer<=0.f){
+                    w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
+                        7,equipment::defense(w.equipped)));
+                    w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
+                    if(w.hero.hp<=0)w.lost=true;
+                }
+                slime.contactDamageTimer=.55f;
+            }
             slime.bounceTime+=dt;
             constexpr float JUMP_PERIOD=.64f;
             const float phase=std::fmod(slime.bounceTime,JUMP_PERIOD)/JUMP_PERIOD;
@@ -530,7 +558,7 @@ void updateSandboxSlime(World& w,float dt){
             for(size_t j=0;j<w.slimes.size();++j){
                 if(j==index || !w.slimes[j].alive())continue;
                 if(game::distanceSquared(next,w.slimes[j].pos)<17.f*17.f &&
-                   game::distanceSquared(next,w.hero.pos)>26.f*26.f)
+                   game::distanceSquared(next,w.hero.pos)>38.f*38.f)
                     return false;
             }
             slime.pos=next;
@@ -545,10 +573,61 @@ void updateSandboxSlime(World& w,float dt){
                            .78539816f))+8)%8;
     }
 }
+// Zombies use the common MonsterActor interface and sandbox collisions.
+void spawnNorthGateZombies(World& w){
+    w.zombies.clear();
+    static constexpr Vec2 offsets[]={
+        {-185.f,-115.f},{180.f,-155.f},{36.f,-255.f}
+    };
+    for(const Vec2 offset:offsets){
+        rpg::ZombieActor zombie;
+        zombie.pos={GATE_X+offset.x,WALL_TOP+offset.y};
+        if(!sandboxSlimeWorldBlocked(w,zombie.pos,zombie.pos))
+            w.zombies.push_back(zombie);
+    }
+}
+void updateSandboxZombies(World& w,float dt){
+    if(w.scene!=Scene::SANDBOX)return;
+    for(auto& zombie:w.zombies){
+        if(!zombie.alive())continue;
+        zombie.animationTime+=dt;
+        zombie.attackCooldown=std::max(0.f,zombie.attackCooldown-dt);
+        zombie.hurtFlash=std::max(0.f,zombie.hurtFlash-dt);
+        zombie.damageFloat=std::max(0.f,zombie.damageFloat-dt);
+        zombie.stagger=std::max(0.f,zombie.stagger-dt);
+        if(zombie.stagger>0.f)continue;
+        const Vec2 toward=combat::toward(zombie.pos,w.hero.pos);
+        const float distance=std::sqrt(game::distanceSquared(zombie.pos,w.hero.pos));
+        if(distance<42.f && zombie.attackCooldown<=0.f &&
+           w.hero.hurtTimer<=0.f &&
+           !sandboxWallBlocked(w,{(zombie.pos.x+w.hero.pos.x)*.5f,
+                                  (zombie.pos.y+w.hero.pos.y)*.5f},5.f)){
+            w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
+                11,equipment::defense(w.equipped)));
+            w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
+            zombie.attackCooldown=1.35f;
+            if(w.hero.hp<=0)w.lost=true;
+        }
+        if(distance>290.f || distance<30.f)continue;
+        zombie.facing=toward;
+        const float speed=48.f;
+        auto advance=[&](Vec2 dir){
+            if(dir.x==0.f && dir.y==0.f)return false;
+            const Vec2 next{zombie.pos.x+dir.x*speed*dt,
+                            zombie.pos.y+dir.y*speed*dt};
+            if(sandboxSlimeWorldBlocked(w,zombie.pos,next))return false;
+            zombie.pos=next;return true;
+        };
+        if(!advance(toward)){
+            if(!advance({toward.x,0.f}))advance({0.f,toward.y});
+        }
+    }
+}
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
     w.time+=dt;
     updateSandboxSlime(w,dt);
+    updateSandboxZombies(w,dt);
     // Cap stale gameplay terrain without doing a map scan every frame.
     // A scene reset leaves all persistent tree and drop state untouched.
     if(w.scene==Scene::SANDBOX){
@@ -593,6 +672,11 @@ void update(World& w,const bool* keys,float dt){
                        game::distanceSquared(w.hero.pos,slime.pos)<75.f*75.f &&
                        combat::swordHits(w.hero.pos,w.hero.facing,slime.pos))
                         landed=damageSandboxSlime(w,slime,dealt) || landed;
+                for(auto& zombie:w.zombies)
+                    if(zombie.alive() &&
+                       game::distanceSquared(w.hero.pos,zombie.pos)<75.f*75.f &&
+                       combat::swordHits(w.hero.pos,w.hero.facing,zombie.pos))
+                        landed=damageSandboxZombie(w,zombie,dealt) || landed;
             }
             if(w.axeHasTarget && w.scene==Scene::SANDBOX){
                 Vec2 base{};
