@@ -156,7 +156,7 @@ void releaseAttack(World& w){
                                       equipment::ENEMY_DEFENSE);
     w.arrows.push_back(arrow);
 }
-bool arrowBlockedByWorld(const World& w,Vec2 p){
+bool arrowBlockedByWorld(World& w,Vec2 p){
     constexpr float radius=2.5f;
     switch(w.scene){
         case Scene::HOME:
@@ -173,8 +173,26 @@ bool arrowBlockedByWorld(const World& w,Vec2 p){
             return shop::collides(p,radius);
         case Scene::OUTSKIRTS:
             return east_map::blocked(p,radius);
-        case Scene::SANDBOX:
+        case Scene::SANDBOX: {
+            // Use the same solid geometry as the player, with a smaller
+            // projectile footprint. Open gates are automatically respected.
+            if(sandboxWallBlocked(w,p,radius))return true;
+            if(sandboxTreeBlocked(w,p,radius))return true;
+            // The river is intentionally impassable for arrows in this
+            // top-down game (no projectile height/ballistics model yet).
+            const float riverHalf=sandboxRiverHalfWidth(p.y);
+            if(p.x+radius>sandboxRiverCenter(p.y)-riverHalf &&
+               p.x-radius<sandboxRiverCenter(p.y)+riverHalf)return true;
+            // Only visible objects block village arrows. Never use the
+            // removed legacy background's river/cliff terrain polygons.
+            if(sandboxVillageContains(p)){
+                const Vec2 local=sandboxVillageLocal(p);
+                for(const auto& obstacle:village::obstacles())
+                    if(village::inPolygon(local,obstacle,radius))return true;
+                if(village::fountainBlocked(local,radius))return true;
+            }
             return false;
+        }
     }
     return true;
 }
