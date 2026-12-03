@@ -232,15 +232,20 @@ void itemIcon(SDL_Renderer* renderer,const ArtAssets& art,int id,float x,float y
                x,y,size,size,1408.f,1024.f);
     if(id==17)SDL_SetTextureColorMod(art.itemsAtlas,255,255,255);
 }
-void uiBox(SDL_Renderer* renderer,float x,float y,float w,float h){
+void uiBox(SDL_Renderer* renderer,float x,float y,float w,float h,
+           bool bright=false){
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer,19,25,36,242);
+    // Lighten inventory panels only; keep the separate shop and HUD styles.
+    SDL_SetRenderDrawColor(renderer,bright?61:19,bright?69:25,
+                           bright?78:36,bright?246:242);
     SDL_FRect fill{x,y,w,h};
     SDL_RenderFillRect(renderer,&fill);
-    SDL_SetRenderDrawColor(renderer,197,159,91,255);
+    SDL_SetRenderDrawColor(renderer,bright?233:197,bright?201:159,
+                           bright?145:91,255);
     SDL_RenderRect(renderer,&fill);
     SDL_FRect inner{x+4.f,y+4.f,w-8.f,h-8.f};
-    SDL_SetRenderDrawColor(renderer,104,87,67,245);
+    SDL_SetRenderDrawColor(renderer,bright?158:104,bright?145:87,
+                           bright?121:67,245);
     SDL_RenderRect(renderer,&inner);
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
 }
@@ -312,21 +317,21 @@ void drawShopMenu(SDL_Renderer* r,const World& w,const ArtAssets& art){
 
 void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer,5,9,17,202);
+    SDL_SetRenderDrawColor(renderer,18,22,30,138);
     SDL_FRect shade{0.f,0.f,float(WIDTH),float(HEIGHT)};
     SDL_RenderFillRect(renderer,&shade);
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
-    uiBox(renderer,54.f,112.f,513.f,407.f);
-    uiBox(renderer,599.f,112.f,305.f,407.f);
+    uiBox(renderer,54.f,112.f,513.f,407.f,true);
+    uiBox(renderer,599.f,112.f,305.f,407.f,true);
     atlasImage(renderer,art.uiAtlas,95,0,370,142,114,120,390,91,1408,1024);
     atlasImage(renderer,art.uiAtlas,610,0,250,145,633,122,242,92,1408,1024);
-    fillText(renderer,"BACKPACK",87,183,3,247,222,151);
-    fillText(renderer,"CHARACTER",675,151,2,247,222,151);
+    fillText(renderer,"BACKPACK",87,183,3,255,238,187);
+    fillText(renderer,"CHARACTER",675,151,2,255,238,187);
     // Two backpack rows.
     for(int i=0;i<16;i++){
         const int col=i%8,row=i/8;
         const float x=80.f+float(col)*58.f,y=230.f+float(row)*58.f;
-        uiBox(renderer,x,y,52.f,52.f);
+        uiBox(renderer,x,y,52.f,52.f,true);
         itemIcon(renderer,art,w.bag[size_t(i)],x+5.f,y+5.f,42.f);
         if(w.bagCount[size_t(i)]>1)fillText(renderer,std::to_string(w.bagCount[size_t(i)]),
             int(x+31.f),int(y+37.f),1,255,255,255);
@@ -342,7 +347,7 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
     fillText(renderer,"QUICK BAR",87,407,1,240,207,147);
     for(int i=0;i<8;i++){
         const float x=80.f+float(i)*58.f,y=346.f;
-        uiBox(renderer,x,y,52.f,52.f);
+        uiBox(renderer,x,y,52.f,52.f,true);
         itemIcon(renderer,art,w.quickSlots[size_t(i)],x+5.f,y+4.f,42.f);
         if(w.quickCount[size_t(i)]>1)fillText(renderer,std::to_string(w.quickCount[size_t(i)]),
             int(x+31.f),int(y+37.f),1,255,255,255);
@@ -383,7 +388,7 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
     constexpr int gearIndex[5]={1,2,3,4,5};
     for(int i=0;i<5;i++){
         const float x=gearPos[size_t(i)].x,y=gearPos[size_t(i)].y;
-        uiBox(renderer,x,y,58.f,58.f);
+        uiBox(renderer,x,y,58.f,58.f,true);
         itemIcon(renderer,art,w.equipped[size_t(gearIndex[i])],x+6.f,y+4.f,46.f);
         fillText(renderer,labels[size_t(i)],int(x-2),int(y+60),1,201,180,127);
     }
