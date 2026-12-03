@@ -52,7 +52,7 @@ inline bool draw(SDL_Renderer* renderer,SDL_Texture* unarmoredHero,
         int(std::floor(std::max(0.f,animationTime)*FPS))%POSES:0;
     const bool useArmor=(sheet==armoredHero);
     const SDL_FRect src=source(direction,pose,sheetW,sheetH,useArmor);
-    constexpr float scale=.92f;
+    constexpr float scale=.82f; // Reduce hero visual size; keep the same foot anchor.
     constexpr float footOffset=14.f;
     const SDL_FRect dst{
         position.x-28.f*scale,
