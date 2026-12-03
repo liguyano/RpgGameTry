@@ -48,6 +48,41 @@ void faceHeroToScreen(World& w,float screenX,float screenY){
     if(game::distanceSquared({0.f,0.f},toward)>16.f)
         w.hero.facing=normalized(toward);
 }
+// All sandbox weapon types share the same slime hit and death handling.
+bool damageSandboxSlime(World& w,int amount){
+    if(w.scene!=Scene::SANDBOX || w.slimeHp<=0 || amount<=0)return false;
+    w.slimeHp=game::damage(w.slimeHp,amount);
+    w.slimeLastDamage=amount;
+    w.slimeHurtFlash=.24f;
+    w.slimeDamageFloat=.65f;
+    w.slimeStagger=.25f;
+    w.slimeAttacking=false;
+    w.slimeAttackWindup=0.f;
+    w.slimeAttackCooldown=std::max(w.slimeAttackCooldown,.45f);
+    if(w.slimeHp==0)++w.hero.kills;
+    return true;
+}
+bool sandboxSlimeSolid(const World& w,Vec2 p,float bodyRadius){
+    return w.scene==Scene::SANDBOX && w.slimeHp>0 &&
+        game::distanceSquared(p,w.slimePos)<
+        (bodyRadius+19.f)*(bodyRadius+19.f);
+}
+// One common collision test for slime pathing, based on the current map.
+bool sandboxSlimeWorldBlocked(World& w,Vec2 from,Vec2 p){
+    if(p.x<GATE_X-260.f || p.x>GATE_X+260.f ||
+       p.y<WALL_TOP-310.f || p.y>WALL_TOP+135.f)return true;
+    if(sandboxWallBlocked(w,p,17.f) ||
+       sandboxTreeBlocked(w,p,17.f) ||
+       sandboxHillBlocked(from,p,17.f) ||
+       sandboxRiverNear(p.x,p.y,25.f))return true;
+    if(sandboxVillageContains(p)){
+        const Vec2 local=sandboxVillageLocal(p);
+        for(const auto& shape:village::obstacles())
+            if(village::inPolygon(local,shape,17.f))return true;
+        if(village::fountainBlocked(local,17.f))return true;
+    }
+    return false;
+}
 bool beginAxeChop(World& w,float screenX,float screenY){
     if((w.scene!=Scene::SANDBOX && w.scene!=Scene::VILLAGE) ||
        w.quickSlots[size_t(w.quickSelected)]!=2)return false;
@@ -114,6 +149,17 @@ void attack(World& w){
     }
     if(w.hero.slashTimer>0.f)return;
     w.hero.slashTimer=combat::SWING_DURATION;
+    if(w.scene==Scene::SANDBOX){
+        if(w.slimeHp>0 &&
+           combat::swordHits(w.hero.pos,w.hero.facing,w.slimePos)){
+            auto loadout=w.equipped;
+            loadout[0]=(activeItem>0 && equipment::item(activeItem).slot==0)
+                ?activeItem:0;
+            damageSandboxSlime(w,equipment::hitDamage(
+                equipment::attack(loadout),equipment::ENEMY_DEFENSE));
+        }
+        return;
+    }
     if(w.scene!=Scene::OUTSKIRTS || w.story<9)return;
     for(auto& e:w.enemies){
         if(e.hp<=0 || !combat::swordHits(w.hero.pos,w.hero.facing,e.pos))continue;
@@ -269,6 +315,13 @@ void updateArrows(World& w,float dt){
                 break;
             }
             it->pos=next;
+            if(w.scene==Scene::SANDBOX && w.slimeHp>0 &&
+               game::distanceSquared(it->pos,w.slimePos)<27.f*27.f){
+                damageSandboxSlime(w,it->damage);
+                hitEnemy=true;
+                remove=true;
+                break;
+            }
             if(w.scene==Scene::OUTSKIRTS){
                 for(auto& enemy:w.enemies){
                     if(enemy.hp<=0 ||
@@ -385,33 +438,75 @@ void pruneSandboxTerrainData(World& w){
 }
 
 void updateSandboxSlime(World& w,float dt){
-    if(w.scene!=Scene::SANDBOX)return;
+    if(w.scene!=Scene::SANDBOX || w.slimeHp<=0)return;
     static constexpr Vec2 headings[8]={
         {0.f,-1.f},{.7071068f,-.7071068f},{1.f,0.f},
         {.7071068f,.7071068f},{0.f,1.f},
         {-.7071068f,.7071068f},{-1.f,0.f},
         {-.7071068f,-.7071068f}
     };
-    // One patrol cycle visits every compass direction, then repeats.
-    w.slimeDirectionTime+=dt;
     w.slimeAnimTime+=dt;
-    constexpr float DIR_DURATION=.75f,SPEED=58.f;
-    while(w.slimeDirectionTime>=DIR_DURATION){
-        w.slimeDirectionTime-=DIR_DURATION;
-        w.slimeDirection=(w.slimeDirection+1)%8;
+    w.slimeAttackCooldown=std::max(0.f,w.slimeAttackCooldown-dt);
+    w.slimeHurtFlash=std::max(0.f,w.slimeHurtFlash-dt);
+    w.slimeDamageFloat=std::max(0.f,w.slimeDamageFloat-dt);
+    w.slimeStagger=std::max(0.f,w.slimeStagger-dt);
+    const Vec2 toward=combat::toward(w.slimePos,w.hero.pos);
+    const float distance=std::sqrt(game::distanceSquared(w.slimePos,w.hero.pos));
+    const bool alert=distance<260.f;
+    if(w.slimeStagger>0.f)return;
+    // Telegraph the bump before the attack. A moving player can dodge it.
+    if(w.slimeAttacking){
+        w.slimeAttackWindup-=dt;
+        if(w.slimeAttackWindup<=0.f){
+            w.slimeAttacking=false;
+            w.slimeAttackCooldown=1.45f;
+            if(distance<47.f && w.hero.hurtTimer<=0.f){
+                w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
+                    10,equipment::defense(w.equipped)));
+                w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
+                if(w.hero.hp<=0)w.lost=true;
+            }
+        }
+        return;
     }
-    const Vec2 dir=headings[w.slimeDirection];
-    const Vec2 next{w.slimePos.x+dir.x*SPEED*dt,
-                    w.slimePos.y+dir.y*SPEED*dt};
-    // Patrol outside the NORTH gate. Stay within sight of its doorway
-    // instead of wandering beyond the current test camera.
-    if(next.x>GATE_X-180.f && next.x<GATE_X+180.f &&
-       next.y>WALL_TOP-230.f && next.y<WALL_TOP-35.f &&
-       !sandboxWallBlocked(w,next,14.f) &&
-       !sandboxTreeBlocked(w,next,14.f) &&
-       !sandboxHillBlocked(w.slimePos,next,14.f) &&
-       !sandboxRiverNear(next.x,next.y,20.f))
-        w.slimePos=next;
+    if(alert && distance<47.f && w.slimeAttackCooldown<=0.f){
+        w.slimeAttacking=true;
+        w.slimeAttackWindup=.50f;
+        return;
+    }
+    Vec2 direction{};
+    if(alert && distance>40.f){
+        direction=toward;
+    }else if(!alert){
+        // Wander between eight compass bearings outside the north gate.
+        w.slimeDirectionTime+=dt;
+        while(w.slimeDirectionTime>=.90f){
+            w.slimeDirectionTime-=.90f;
+            w.slimeDirection=(w.slimeDirection+1)%8;
+        }
+        direction=headings[w.slimeDirection];
+    }
+    if(direction.x==0.f && direction.y==0.f)return;
+    const float speed=alert?79.f:45.f;
+    auto tryAdvance=[&](Vec2 dir)->bool{
+        if(dir.x==0.f && dir.y==0.f)return false;
+        Vec2 candidate{w.slimePos.x+dir.x*speed*dt,
+                       w.slimePos.y+dir.y*speed*dt};
+        // Do not run through the player, even while chasing.
+        if(sandboxSlimeWorldBlocked(w,w.slimePos,candidate) ||
+           game::distanceSquared(candidate,w.hero.pos)<34.f*34.f)return false;
+        w.slimePos=candidate;
+        return true;
+    };
+    if(!tryAdvance(direction)){
+        // Axis sliding lets the enemy navigate along walls and trees.
+        if(!tryAdvance({direction.x,0.f}))
+            tryAdvance({0.f,direction.y});
+    }
+    const float angle=std::atan2(direction.y,direction.x);
+    // Heading indices are UP, UR, RIGHT, DR, DOWN, DL, LEFT, UL.
+    w.slimeDirection=(int(std::lround((angle+1.5707963f)/
+                       .78539816f))+8)%8;
 }
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
@@ -450,6 +545,15 @@ void update(World& w,const bool* keys,float dt){
             // never requires a tree target.
             w.axeHitThisHold=true;
             bool landed=false;
+            // A fully charged axe swing also hurts a slime in its forward arc.
+            if(w.scene==Scene::SANDBOX && w.slimeHp>0 &&
+               game::distanceSquared(w.hero.pos,w.slimePos)<75.f*75.f &&
+               combat::swordHits(w.hero.pos,w.hero.facing,w.slimePos)){
+                auto loadout=w.equipped;
+                loadout[0]=2;
+                landed=damageSandboxSlime(w,equipment::hitDamage(
+                    equipment::attack(loadout),equipment::ENEMY_DEFENSE));
+            }
             if(w.axeHasTarget && w.scene==Scene::SANDBOX){
                 Vec2 base{};
                 if(sandboxTreePosition(w,w.axeTargetCellX,w.axeTargetCellY,base) &&
@@ -564,6 +668,7 @@ void update(World& w,const bool* keys,float dt){
                        riverBlocked(next) ||
                        sandboxWallBlocked(w,next,11.f) ||
                        sandboxHillBlocked(w.hero.pos,next,11.f) ||
+                       sandboxSlimeSolid(w,next,11.f) ||
                        visibleVillageObstacle(next);
             };
             Vec2 next{w.hero.pos.x+dir.x*PLAYER_SPEED*dt,w.hero.pos.y};
