@@ -1692,78 +1692,22 @@ void drawFootstepParticles(SDL_Renderer* renderer,
 // A neighbor below covers the front face, a neighbor on the right covers
 // the right-side face. UVs are sampled from the ORIGINAL full crop, so the
 // remaining top texture does not stretch when two walls touch.
+// New wall.png is front-facing (no visible right-side face).  One wall
+// occupies exactly one 32px cell horizontally, so adjacent pieces share
+// an edge instead of overlapping their wooden faces.  The taller 55px
+// image is drawn back-to-front; the next row naturally covers the lower
+// portion of the preceding row, including the sloped top/front seam.
 void drawWoodWallSprite(SDL_Renderer* r,SDL_Texture* texture,
-                        Vec2 world,Vec2 camera,
-                        bool coveredFront=false,bool coveredRight=false){
+                        Vec2 world,Vec2 camera){
     if(!texture)return;
-    // Local coordinates of the original 48x55 pixel wall sprite.
-    constexpr float fullW=48.f,fullH=55.f;
-    std::array<SDL_FPoint,8> polygon{};
-    int count=0;
-    if(coveredRight){
-        // Bevel on the cube's top-right: (40,0) -> (32,18).
-        // Its right face is covered by the next block.
-        polygon[0]={0.f,0.f};
-        polygon[1]={40.f,0.f};
-        polygon[2]={32.f,18.f};
-        polygon[3]={32.f,fullH};
-        polygon[4]={0.f,fullH};
-        count=5;
-    }else{
-        polygon[0]={0.f,0.f};
-        polygon[1]={fullW,0.f};
-        polygon[2]={fullW,fullH};
-        polygon[3]={0.f,fullH};
-        count=4;
-    }
-    if(coveredFront){
-        // The next row begins 32px lower, and its transparent beveled
-        // upper corners do not fully cover the previous row immediately.
-        // Keep an overlapping skirt down to the sloped contact edge, so
-        // the lower wall can paint over it without a visible grass gap.
-        // A 21px cutoff used to remove the entire front too early.
-        // Use a perspective-aligned diagonal instead of a flat crop.
-        std::array<SDL_FPoint,8> clipped{};
-        int out=0;
-        auto edgeValue=[](SDL_FPoint point){
-            return point.y+point.x*.16f-43.f;
-        };
-        for(int i=0;i<count;++i){
-            const SDL_FPoint a=polygon[i],b=polygon[(i+1)%count];
-            const float da=edgeValue(a),db=edgeValue(b);
-            const bool insideA=da<=0.f,insideB=db<=0.f;
-            if(insideA && out<int(clipped.size()))clipped[size_t(out++)]=a;
-            if(insideA!=insideB && out<int(clipped.size())){
-                const float t=da/(da-db);
-                clipped[size_t(out++)]={
-                    a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t
-                };
-            }
-        }
-        polygon=clipped;
-        count=out;
-    }
-    if(count<3)return;
-    // Fan triangulation with correct uncut texture UVs, no target texture,
-    // no readback, and no extra render passes or per-block heap allocations.
-    std::array<SDL_Vertex,18> triangles{};
-    int vertices=0;
-    const float screenX=world.x-camera.x-24.f;
-    const float screenY=world.y-camera.y-55.f;
-    auto vertex=[&](SDL_FPoint pt){
-        SDL_Vertex result{};
-        result.position={screenX+pt.x,screenY+pt.y};
-        result.color={1.f,1.f,1.f,1.f};
-        result.tex_coord={.18f+.61f*pt.x/fullW,
-                          .17f+.66f*pt.y/fullH};
-        return result;
-    };
-    for(int i=1;i<count-1;++i){
-        triangles[size_t(vertices++)]=vertex(polygon[0]);
-        triangles[size_t(vertices++)]=vertex(polygon[i]);
-        triangles[size_t(vertices++)]=vertex(polygon[i+1]);
-    }
-    SDL_RenderGeometry(r,texture,triangles.data(),vertices,nullptr,0);
+    float tw=0.f,th=0.f;
+    if(!SDL_GetTextureSize(texture,&tw,&th)||tw<=0.f||th<=0.f)return;
+    // The new sprite's opaque width is centered in the PNG with large
+    // transparent padding.  Keep a fixed crop for every adjacent cell.
+    const SDL_FRect src{tw*.188f,th*.169f,tw*.525f,th*.665f};
+    const SDL_FRect dst{world.x-camera.x-16.f,
+                        world.y-camera.y-55.f,32.f,55.f};
+    SDL_RenderTexture(r,texture,&src,&dst);
 }
 void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
                         const ArtAssets& art,bool foreground){
@@ -1788,10 +1732,8 @@ void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
                                              a.second<b.second;
               });
     for(const auto& [cx,cy]:visible){
-        const bool coveredFront=w.builtWoodWalls.count(woodWallKey(cx,cy+1))!=0;
-        const bool coveredRight=w.builtWoodWalls.count(woodWallKey(cx+1,cy))!=0;
         const Vec2 base{float(cx*32+16),float(cy*32+32)};
-        drawWoodWallSprite(r,art.woodWall,base,camera,coveredFront,coveredRight);
+        drawWoodWallSprite(r,art.woodWall,base,camera);
     }
 }
 void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
@@ -1804,9 +1746,7 @@ void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
     const Vec2 base{float(cellX*32+16),float(cellY*32+32)};
     SDL_SetTextureColorMod(art.woodWall,allowed?153:255,allowed?255:99,allowed?159:99);
     SDL_SetTextureAlphaMod(art.woodWall,185);
-    const bool coveredFront=w.builtWoodWalls.count(woodWallKey(cellX,cellY+1))!=0;
-    const bool coveredRight=w.builtWoodWalls.count(woodWallKey(cellX+1,cellY))!=0;
-    drawWoodWallSprite(r,art.woodWall,base,camera,coveredFront,coveredRight);
+    drawWoodWallSprite(r,art.woodWall,base,camera);
     SDL_SetTextureColorMod(art.woodWall,255,255,255);
     SDL_SetTextureAlphaMod(art.woodWall,255);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
