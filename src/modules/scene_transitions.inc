@@ -5,10 +5,7 @@ void goVillage(World& w){
         w.scene=Scene::SANDBOX;
         // North-gate preview: show the outside slime immediately on arrival.
         w.hero.pos={GATE_X,WALL_TOP+48.f};
-        w.slime.pos={GATE_X+35.f,WALL_TOP-78.f};
-        w.slime.direction=0;
-        w.slime.directionTime=0.f;
-        w.slime.animationTime=0.f;
+        spawnNorthGateSlimes(w);
         w.hero.facing={0.f,-1.f};w.hero.moving=false;
         w.dialogue.clear();updateSandboxCamera(w);return;
     }
@@ -80,10 +77,7 @@ void enterSandbox(World& w){
     w.scene=Scene::SANDBOX;
     // Test both the north gate and the slime outside it on the first screen.
     w.hero.pos={GATE_X,WALL_TOP+48.f};
-    w.slime.pos={GATE_X+35.f,WALL_TOP-78.f};
-    w.slime.direction=0;
-    w.slime.directionTime=0.f;
-    w.slime.animationTime=0.f;
+    spawnNorthGateSlimes(w);
     w.hero.facing={0.f,-1.f};
     w.hero.moving=false;
     w.dialogue.clear();
