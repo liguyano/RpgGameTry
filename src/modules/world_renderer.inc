@@ -906,23 +906,26 @@ float sandboxVillageRoadDistance(Vec2 world){
     const float ix=local.x/village::SCALE,iy=local.y/village::SCALE;
     struct Segment {float ax,ay,bx,by;};
     static constexpr Segment paths[]{
-        {405,344,405,377},    // cottage front
-        {405,377,670,377},    // north lane links cottage and farmhouse
-        {670,349,670,377},    // farmhouse front
-        {670,377,780,491},    // lane around the central green
-        {780,491,850,610},
-        {965,399,965,477},    // tavern front
-        {965,477,912,546},
-        {912,546,850,610},
-        {427,695,427,740},    // stone house front
+        {405,344,405,377},    // cottage entrance
+        {405,377,670,377},    // northern street
+        {670,349,670,377},    // farmhouse entrance
+        // Detour west of the fountain (750,515): no pavement crosses its basin.
+        {670,377,600,390},
+        {600,390,600,600},
+        {600,600,665,630},
+        {665,630,850,630},    // southern junction
+        {965,399,965,477},    // tavern entrance
+        {965,477,975,600},    // eastern bypass of the fountain
+        {975,600,850,630},
+        {427,695,427,740},    // stone house entrance
         {427,740,561,740},
-        {561,740,658,622},
-        {658,622,850,610},
-        {717,880,717,922},    // blue-roof house front
+        {561,740,620,650},
+        {620,650,665,630},
+        {717,880,717,922},    // blue-roof house entrance
         {717,922,885,884},
         {885,884,978,765},
-        {978,765,850,610},
-        {1104,719,1104,759}, // shop front
+        {978,765,850,630},
+        {1104,719,1104,759}, // shop entrance
         {1104,759,978,765}
     };
     float best=1.0e8f;
@@ -952,6 +955,12 @@ void drawSandboxVillageRoads(SDL_Renderer* r,const World& w){
         const uint32_t h=sandboxNoise(x/stoneSize,y/stoneSize,w.sandboxSeed^0xC0BB1EU);
         const float jitterX=float(int(h&3U)-1),jitterY=float(int((h>>5)&3U)-1);
         const float wx=float(x)+4.f+jitterX,wy=float(y)+4.f+jitterY;
+        // Never paint on top of the fountain footprint, even at road joins.
+        // The extra padding keeps an exposed grassy ring around the basin.
+        const Vec2 local=sandboxVillageLocal({wx,wy});
+        const Vec2 fountain=village::fountainCenter();
+        const float fdx=local.x-fountain.x,fdy=local.y-fountain.y;
+        if(fdx*fdx+fdy*fdy<115.f*115.f)continue;
         const float distance=sandboxVillageRoadDistance({wx,wy});
         const float edgeJitter=float(int((h>>11)%7U)-3)*.75f;
         const float sx=float(x)-camX,sy=float(y)-camY;
