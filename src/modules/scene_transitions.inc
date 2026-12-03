@@ -6,6 +6,8 @@ void goVillage(World& w){
         // North-gate preview: show the outside slime immediately on arrival.
         w.hero.pos={GATE_X,WALL_TOP+48.f};
         spawnNorthGateSlimes(w);
+    spawnNorthGateZombies(w);
+        spawnNorthGateZombies(w);
         w.hero.facing={0.f,-1.f};w.hero.moving=false;
         w.dialogue.clear();updateSandboxCamera(w);return;
     }
