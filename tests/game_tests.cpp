@@ -12,6 +12,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <vector>
 
 int main() {
     using namespace game;
