@@ -13,6 +13,12 @@ inline constexpr float SUNSET_START=DAY_SECONDS-60.f;
 inline constexpr float NIGHT_START=DAY_SECONDS;
 inline constexpr float SUNRISE_START=CYCLE_SECONDS-60.f;
 inline constexpr float SUNRISE_END=CYCLE_SECONDS;
+// Monsters use the same clock as lighting: hostile undead only begin
+// spawning once full night arrives, and stop when the next day begins.
+inline bool isNight(float seconds){
+    const float t=std::fmod(std::max(0.f,seconds),CYCLE_SECONDS);
+    return t>=NIGHT_START;
+}
 inline float smooth(float t){
     t=std::clamp(t,0.f,1.f);
     return t*t*(3.f-2.f*t);
