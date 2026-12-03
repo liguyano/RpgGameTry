@@ -28,6 +28,8 @@ bool SlimeActor::takeDamage(int amount) noexcept {
     attacking=false;
     attackWindup=0.f;
     attackCooldown=std::max(attackCooldown,.45f);
+    bounceTime=0.f;
+    hopHeight=0.f;
     return true;
 }
 
