@@ -291,6 +291,18 @@ void updateSandboxCamera(World& w){
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
     w.time+=dt;
+    // Never shut a timed gate on the hero while crossing its opening.
+    if(w.scene==Scene::SANDBOX){
+        const Vec2 p=w.hero.pos;
+        if(w.horizontalGateUntil>w.time-.2f &&
+           std::abs(p.x-GATE_X)<H_GATE_WIDTH*.5f+8.f &&
+           std::abs(p.y-WALL_TOP)<20.f)
+            w.horizontalGateUntil=std::max(w.horizontalGateUntil,w.time+1.f);
+        if(w.verticalGateUntil>w.time-.2f &&
+           std::abs(p.y-GATE_Y)<V_GATE_HEIGHT*.5f+8.f &&
+           std::abs(p.x-WALL_RIGHT)<20.f)
+            w.verticalGateUntil=std::max(w.verticalGateUntil,w.time+1.f);
+    }
     for(auto& entry:w.sandboxTreeStates)
         entry.second.shakeTimer=std::max(0.f,entry.second.shakeTimer-dt);
     w.axeSwingTimer=std::max(0.f,w.axeSwingTimer-dt);
