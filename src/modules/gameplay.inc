@@ -398,11 +398,11 @@ void update(World& w,const bool* keys,float dt){
             };
             Vec2 next{w.hero.pos.x+dir.x*PLAYER_SPEED*dt,w.hero.pos.y};
             if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next) &&
-               !sandboxWallBlocked(next,11.f))
+               !sandboxWallBlocked(w,next,11.f))
                 w.hero.pos.x=next.x;
             next={w.hero.pos.x,w.hero.pos.y+dir.y*PLAYER_SPEED*dt};
             if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next) &&
-               !sandboxWallBlocked(next,11.f))
+               !sandboxWallBlocked(w,next,11.f))
                 w.hero.pos.y=next.y;
             updateSandboxCamera(w);
         }else{
