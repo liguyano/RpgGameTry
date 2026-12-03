@@ -275,66 +275,69 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     float texW=0.f,texH=0.f;
     if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) ||
        texW<=0.f || texH<=0.f)return;
-    // wall.png: three separate pieces on the lower row. Never stretch
-    // their masonry pattern: repeat whole segments and crop the last one.
     const float sx=texW/1774.f,sy=texH/887.f;
+    // Tightly crop the independent wall sprites to remove the transparent
+    // border responsible for the visible gap at every repeat.
     const SDL_FRect post{474.f*sx,545.f*sy,148.f*sx,282.f*sy};
-    const SDL_FRect horizontal{740.f*sx,593.f*sy,310.f*sx,205.f*sy};
-    const SDL_FRect vertical{1162.f*sx,544.f*sy,131.f*sx,289.f*sy};
+    const SDL_FRect horizontal{733.f*sx,584.f*sy,285.f*sx,190.f*sy};
+    const SDL_FRect vertical{1140.f*sx,538.f*sy,114.f*sx,271.f*sy};
     const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
     constexpr float postW=43.f,postH=75.f;
     constexpr float horizontalH=52.f,verticalW=34.f;
     auto draw=[&](const SDL_FRect& src,float x,float y,float width,float height){
         if(width<=0.f || height<=0.f || src.w<=0.f || src.h<=0.f)return;
         const SDL_FRect dst{x-camX,y-camY,width,height};
-        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)return;
+        if(dst.x>WIDTH || dst.y>HEIGHT || dst.x+dst.w<0 || dst.y+dst.h<0)return;
         SDL_RenderTexture(r,art.sandboxWall,&src,&dst);
     };
-    // Tiles retain the original source aspect ratio at the chosen wall height
-    // or width. The final tile is clipped in source and destination space.
+    // Tile whole wall segments at their native aspect ratio, with a tiny
+    // 2px overlap to eliminate seams from transparent pixels / rounding.
+    // Only the source of the last segment is cropped to fit exactly.
     auto horizontalTiles=[&](float left,float right,float top){
         const float naturalWidth=horizontal.w/horizontal.h*horizontalH;
-        float x=left;
-        while(x<right-.01f){
-            const float segment=std::min(naturalWidth,right-x);
+        constexpr float overlap=2.f;
+        const float advance=naturalWidth-overlap;
+        for(float x=left;x<right-.01f;x+=advance){
+            const float length=std::min(naturalWidth,right-x);
             SDL_FRect src=horizontal;
-            src.w*=segment/naturalWidth;
-            draw(src,x,top,segment,horizontalH);
-            x+=segment;
+            src.w*=length/naturalWidth;
+            draw(src,x,top,length,horizontalH);
         }
     };
     auto verticalTiles=[&](float x,float top,float bottom){
         const float naturalHeight=vertical.h/vertical.w*verticalW;
-        float y=top;
-        while(y<bottom-.01f){
-            const float segment=std::min(naturalHeight,bottom-y);
+        constexpr float overlap=2.f;
+        const float advance=naturalHeight-overlap;
+        for(float y=top;y<bottom-.01f;y+=advance){
+            const float length=std::min(naturalHeight,bottom-y);
             SDL_FRect src=vertical;
-            src.h*=segment/naturalHeight;
-            draw(src,x,y,verticalW,segment);
-            y+=segment;
+            src.h*=length/naturalHeight;
+            draw(src,x,y,verticalW,length);
         }
     };
-    auto wallSide=[&](float y){
-        if((y>w.hero.pos.y)!=foreground)return;
-        const float left=WALL_LEFT+postW*.5f;
-        const float right=WALL_RIGHT-postW*.5f;
-        horizontalTiles(left,right,y-horizontalH);
-    };
-    wallSide(WALL_TOP);
-    wallSide(WALL_BOTTOM);
-    // The vertical pieces are also repeated at fixed size, not elongated.
-    // Corner posts cover the ends so wall joins look intentional.
+    // Draw standing side walls before corner pillars; all use the existing
+    // world-space enclosure and collision geometry.
     if((WALL_BOTTOM>w.hero.pos.y)==foreground){
         const float top=WALL_TOP-postH*.14f;
         const float bottom=WALL_BOTTOM-postH*.14f;
         verticalTiles(WALL_LEFT-verticalW*.5f,top,bottom);
         verticalTiles(WALL_RIGHT-verticalW*.5f,top,bottom);
     }
-    // Four corner posts stay the same size and are drawn over wall seams.
     for(float y : {WALL_TOP,WALL_BOTTOM}){
         if((y>w.hero.pos.y)!=foreground)continue;
+        // Full stone pillars first; masonry crosses their middle, but not caps.
         draw(post,WALL_LEFT-postW*.5f,y-postH,postW,postH);
         draw(post,WALL_RIGHT-postW*.5f,y-postH,postW,postH);
+        // Extend 12px into both pillars rather than stopping at their inner edge.
+        // The wall begins below the pillar caps and hides the body-side join.
+        horizontalTiles(WALL_LEFT-12.f,WALL_RIGHT+12.f,y-horizontalH);
+        // Repaint only the very top cap of each pillar above the masonry.
+        // This preserves the characteristic stone top instead of covering it.
+        SDL_FRect capSrc=post;
+        constexpr float capHeight=20.f;
+        capSrc.h*=capHeight/postH;
+        draw(capSrc,WALL_LEFT-postW*.5f,y-postH,postW,capHeight);
+        draw(capSrc,WALL_RIGHT-postW*.5f,y-postH,postW,capHeight);
     }
 }
 // Deterministic procedural oak placement for streamed sandbox terrain.
