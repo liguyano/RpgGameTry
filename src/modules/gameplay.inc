@@ -521,8 +521,9 @@ bool sandboxSpawnPosition(World& w,Vec2& out){
         const Vec2 pos{w.hero.pos.x+std::cos(radians)*distance,
                        w.hero.pos.y+std::sin(radians)*distance};
         if(sandboxSlimeWorldBlocked(w,pos,pos))continue;
-        // Monsters spawn outdoors, not on top of villagers, fountains or houses.
-        if(sandboxVillageContains(pos,22.f))continue;
+        // The whole walled village (including roads and empty ground) plus
+        // a safety buffer is a no-spawn zone for every enemy type.
+        if(sandboxVillageContains(pos,100.f))continue;
         bool occupied=false;
         for(const auto& e:w.slimes)
             if(e.alive() && game::distanceSquared(e.pos,pos)<65.f*65.f)
@@ -741,6 +742,13 @@ void resetOutdoorEncounters(World& w){
 }
 void updateOutdoorSpawns(World& w){
     if(w.scene!=Scene::SANDBOX)return;
+    // Town is a safe encounter zone: while the hero is in or next to
+    // the village walls, do not start new encounters, day or night.
+    // Delay the next attempt instead of accumulating missed spawns.
+    if(sandboxVillageContains(w.hero.pos,85.f)){
+        w.spawnTimer=std::max(w.spawnTimer,w.time+20.f);
+        return;
+    }
     const bool night=day_night::isNight(w.time);
     if(!w.spawnInitialized || night!=w.spawnNight){
         w.spawnInitialized=true;
