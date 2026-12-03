@@ -358,10 +358,28 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
         verticalTiles(WALL_LEFT-verticalW*.5f,top,bottom);
         verticalTiles(WALL_RIGHT-verticalW*.5f,top,GATE_Y-V_GATE_HEIGHT*.5f);
         verticalTiles(WALL_RIGHT-verticalW*.5f,GATE_Y+V_GATE_HEIGHT*.5f,bottom);
-        if(!sandboxVerticalGateOpen(w))
-            verticalTiles(WALL_RIGHT-verticalW*.5f,
-                          GATE_Y-V_GATE_HEIGHT*.5f,
-                          GATE_Y+V_GATE_HEIGHT*.5f);
+        if(!sandboxVerticalGateOpen(w)){
+            // For the east/vertical opening, use ONLY the first side-view
+            // frame from door.png's lower row. E makes it disappear; after
+            // five seconds this same closed frame returns (no animation).
+            if(art.sandboxDoor){
+                float dw=0.f,dh=0.f;
+                if(SDL_GetTextureSize(art.sandboxDoor,&dw,&dh) && dw>0.f && dh>0.f){
+                    const SDL_FRect closedSide{168.f*dw/2172.f,
+                                               350.f*dh/724.f,
+                                               66.f*dw/2172.f,
+                                               230.f*dh/724.f};
+                    drawTexture(art.sandboxDoor,closedSide,
+                                WALL_RIGHT-verticalW*.5f,
+                                GATE_Y-V_GATE_HEIGHT*.5f,
+                                verticalW,V_GATE_HEIGHT);
+                }
+            }else{
+                verticalTiles(WALL_RIGHT-verticalW*.5f,
+                              GATE_Y-V_GATE_HEIGHT*.5f,
+                              GATE_Y+V_GATE_HEIGHT*.5f);
+            }
+        }
     }
     for(float y : {WALL_TOP,WALL_BOTTOM}){
         if((y>w.hero.pos.y)!=foreground)continue;
