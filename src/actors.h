@@ -28,7 +28,7 @@ public:
 // Common damage and health contract for current and future monsters.
 class MonsterActor : public Actor {
 public:
-    game::Vec2 position{};
+    game::Vec2 pos{};
     game::Vec2 facing{0.f,1.f};
     int hp=1;
 
