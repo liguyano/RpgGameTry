@@ -360,9 +360,42 @@ uint8_t sandboxTileAt(World& w,int tx,int ty){
 void updateSandboxCamera(World& w){
     w.sandboxCamera={w.hero.pos.x-WIDTH/2.f,w.hero.pos.y-HEIGHT/2.f};
 }
+// Terrain chunks are deterministic and cheap to recreate. Drop distant
+// 1024px gameplay chunks periodically so long exploration does not retain
+// the entire world's soil/sand/grass classification in RAM. Tree/chop state
+// and dropped wood are stored separately and are never discarded here.
+void pruneSandboxTerrainData(World& w){
+    constexpr size_t MAX_DATA_CHUNKS=96;
+    if(w.sandboxChunks.size()<=MAX_DATA_CHUNKS)return;
+    const int centerX=int(std::floor(double(w.hero.pos.x)/SANDBOX_CHUNK_SIZE));
+    const int centerY=int(std::floor(double(w.hero.pos.y)/SANDBOX_CHUNK_SIZE));
+    // Prefer removing the farthest chunks, but never the immediate view.
+    while(w.sandboxChunks.size()>MAX_DATA_CHUNKS){
+        auto victim=w.sandboxChunks.end();
+        int farthest=3;
+        for(auto it=w.sandboxChunks.begin();it!=w.sandboxChunks.end();++it){
+            const int dx=std::abs(it->first.x-centerX);
+            const int dy=std::abs(it->first.y-centerY);
+            const int distance=std::max(dx,dy);
+            if(distance>farthest){farthest=distance;victim=it;}
+        }
+        if(victim==w.sandboxChunks.end())break;
+        w.sandboxChunks.erase(victim);
+    }
+}
+
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
     w.time+=dt;
+    // Cap stale gameplay terrain without doing a map scan every frame.
+    // A scene reset leaves all persistent tree and drop state untouched.
+    if(w.scene==Scene::SANDBOX){
+        static unsigned terrainPruneTicker=0;
+        if(++terrainPruneTicker>=120U){
+            terrainPruneTicker=0;
+            pruneSandboxTerrainData(w);
+        }
+    }
     // Never shut a timed gate on the hero while crossing its opening.
     if(w.scene==Scene::SANDBOX){
         const Vec2 p=w.hero.pos;
