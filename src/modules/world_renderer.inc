@@ -610,7 +610,12 @@ void drawSandboxSlime(SDL_Renderer* r,const World& w,const ArtAssets& art,bool f
     const float cellWidth=width/float(FRAMES);
     for(const auto& slime:w.slimes){
         if(!slime.alive())continue;
-        if((slime.pos.y>w.hero.pos.y)!=foreground)continue;
+        // During a stomp, the slime jumps over the hero rather than
+        // disappearing behind the hero's body at equal foot depth.
+        const bool overlapping=slime.attacking &&
+            game::distanceSquared(slime.pos,w.hero.pos)<25.f*25.f;
+        const bool drawInFront=overlapping || slime.pos.y>w.hero.pos.y;
+        if(drawInFront!=foreground)continue;
         const float x=slime.pos.x-camX,y=slime.pos.y-camY;
         if(x<-70.f || x>WIDTH+70.f || y<-100.f || y>HEIGHT+75.f)continue;
         const int frame=int(slime.animationTime*10.f)%FRAMES;
