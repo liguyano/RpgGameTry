@@ -380,8 +380,14 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                     int frame=0;
                     if(w.time<w.horizontalGateUntil)
                         frame=std::clamp(int(elapsed/.085f),0,frames-1);
-                    const SDL_FRect source{float(frame)*dw/frames,56.f*dh/724.f,
-                                            dw/frames,192.f*dh/724.f};
+                    constexpr float starts[frames]={60.f,367.f,662.f,950.f,
+                                                     1184.f,1424.f,1640.f,1875.f};
+                    constexpr float widths[frames]={285.f,282.f,278.f,250.f,
+                                                     250.f,228.f,232.f,253.f};
+                    const SDL_FRect source{starts[frame]*dw/2172.f,
+                                            54.f*dh/724.f,
+                                            widths[frame]*dw/2172.f,
+                                            193.f*dh/724.f};
                     drawTexture(art.sandboxDoor,source,
                                 GATE_X-H_GATE_WIDTH*.5f,y-horizontalH-6.f,
                                 H_GATE_WIDTH,horizontalH+7.f);
