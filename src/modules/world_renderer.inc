@@ -1726,9 +1726,9 @@ struct WoodWallPoint3 {float x,y,z;};
 constexpr float WOOD_WALL_CELL=32.f;
 constexpr float WOOD_WALL_HEIGHT=22.f; // shorter wall, about 16px visible front
 SDL_FPoint projectWoodWall(WoodWallPoint3 p,Vec2 camera){
-    // Front-on orthographic camera: height only moves vertices upward.
-    // With no horizontal Z shift the right-hand side is edge-on/invisible.
-    return {p.x-camera.x,p.y-.71875f*p.z-camera.y};
+    // Near-front orthographic projection: at z=22 the top shifts only
+    // ~4px left, exposing a subtle right face without a strong oblique look.
+    return {p.x-.18f*p.z-camera.x,p.y-.71875f*p.z-camera.y};
 }
 void drawWoodWall3DQuad(SDL_Renderer* r,Vec2 camera,
                         WoodWallPoint3 a,WoodWallPoint3 b,
@@ -1762,9 +1762,14 @@ void drawWoodWallCube3D(SDL_Renderer* r,Vec2 camera,int cx,int cy,
     constexpr float z=WOOD_WALL_HEIGHT;
     const Uint8 topR=valid?193:225,topG=valid?142:81,topB=valid?95:81;
     const Uint8 frontR=valid?167:191,frontG=valid?112:69,frontB=valid?76:69;
-    (void)eastNeighbor; // still part of the existing neighbor-aware API
+    const Uint8 sideR=valid?138:169,sideG=valid?90:57,sideB=valid?61:57;
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-    // The east face is edge-on at this camera angle, so omit it entirely.
+    // Draw the thin east face only at the exterior edge of a structure.
+    // Top/front polygons share its projected corners exactly.
+    if(!eastNeighbor){
+        drawWoodWall3DQuad(r,camera,{x1,y,z},{x1,y1,z},
+            {x1,y1,0.f},{x1,y,0.f},sideR,sideG,sideB,alpha);
+    }
     // South/front face is visible only on the southern exterior.
     if(!southNeighbor){
         drawWoodWall3DQuad(r,camera,{x,y1,z},{x1,y1,z},
