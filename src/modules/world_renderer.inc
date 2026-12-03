@@ -1769,6 +1769,29 @@ void drawWoodWall3DTop(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
     constexpr int indices[6]={0,1,2,0,2,3};
     SDL_RenderGeometry(r,texture,vertices,4,indices,6);
 }
+// Middle panel of the three-view wall.png is the vertical plank front.
+// Sample its wooden interior (no dark frame/transparent margins) and map
+// it directly to the south-facing wall quad, preserving 3D projection.
+void drawWoodWall3DFront(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
+                         WoodWallPoint3 a,WoodWallPoint3 b,
+                         WoodWallPoint3 c,WoodWallPoint3 d,
+                         Uint8 alpha,bool valid){
+    if(!texture)return;
+    constexpr float u0=.435f,u1=.619f,v0=.215f,v1=.707f;
+    const WoodWallPoint3 points[4]={a,b,c,d};
+    const SDL_FPoint uv[4]={{u0,v0},{u1,v0},{u1,v1},{u0,v1}};
+    const SDL_FColor tint=valid
+        ?SDL_FColor{.88f,.88f,.88f,float(alpha)/255.f}
+        :SDL_FColor{1.f,.42f,.42f,float(alpha)/255.f};
+    SDL_Vertex vertices[4]{};
+    for(int i=0;i<4;++i){
+        vertices[i].position=projectWoodWall(points[i],camera);
+        vertices[i].tex_coord=uv[i];
+        vertices[i].color=tint;
+    }
+    constexpr int indices[6]={0,1,2,0,2,3};
+    SDL_RenderGeometry(r,texture,vertices,4,indices,6);
+}
 void drawWoodWall3DLine(SDL_Renderer* r,Vec2 camera,
                         WoodWallPoint3 a,WoodWallPoint3 b,Uint8 alpha){
     const SDL_FPoint pa=projectWoodWall(a,camera);
@@ -1797,11 +1820,17 @@ void drawWoodWallCube3D(SDL_Renderer* r,SDL_Texture* wallTexture,
     }
     // South/front face is visible only on the southern exterior.
     if(!southNeighbor){
-        drawWoodWall3DQuad(r,camera,{x,y1,z},{x1,y1,z},
-            {x1,y1,0.f},{x,y1,0.f},frontR,frontG,frontB,alpha);
-        for(float v:{.25f,.50f,.75f}){
-            const float xx=x+v*WOOD_WALL_CELL;
-            drawWoodWall3DLine(r,camera,{xx,y1,z},{xx,y1,0.f},alpha);
+        if(wallTexture){
+            drawWoodWall3DFront(r,wallTexture,camera,
+                {x,y1,z},{x1,y1,z},{x1,y1,0.f},{x,y1,0.f},
+                alpha,valid);
+        }else{
+            drawWoodWall3DQuad(r,camera,{x,y1,z},{x1,y1,z},
+                {x1,y1,0.f},{x,y1,0.f},frontR,frontG,frontB,alpha);
+            for(float v:{.25f,.50f,.75f}){
+                const float xx=x+v*WOOD_WALL_CELL;
+                drawWoodWall3DLine(r,camera,{xx,y1,z},{xx,y1,0.f},alpha);
+            }
         }
     }
     // Top material uses a clean center crop of the user's wall.png.
