@@ -14,6 +14,7 @@ struct Enemy : public rpg::MonsterActor {
     int damageNumber=0;
     bool preparing=false;
 };
+constexpr float BOW_FULL_CHARGE_TIME=1.5f;
 struct Player {
     Vec2 pos{WIDTH/2.f,HEIGHT/2.f};
     int hp=MAX_HEALTH;
