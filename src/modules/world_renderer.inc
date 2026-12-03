@@ -405,7 +405,7 @@ bool woodWallHit(const World& w,Vec2 p,float radius){
             return true;
     return false;
 }
-bool sandboxWallBlocked(const World& w,Vec2 p,float radius){
+bool sandboxEnclosureBlocked(const World& w,Vec2 p,float radius){
     auto hit=[&](float l,float t,float rr,float b){
         return p.x+radius>l && p.x-radius<rr &&
                p.y+radius>t && p.y-radius<b;
@@ -421,9 +421,12 @@ bool sandboxWallBlocked(const World& w,Vec2 p,float radius){
         ?hit(WALL_RIGHT-10.f,WALL_TOP,WALL_RIGHT+10.f,GATE_Y-V_GATE_HEIGHT*.5f) ||
          hit(WALL_RIGHT-10.f,GATE_Y+V_GATE_HEIGHT*.5f,WALL_RIGHT+10.f,WALL_BOTTOM)
         :hit(WALL_RIGHT-10.f,WALL_TOP,WALL_RIGHT+10.f,WALL_BOTTOM));
-    return woodWallHit(w,p,radius) || north ||
+    return north ||
            hit(WALL_LEFT-10.f,WALL_BOTTOM-10.f,WALL_RIGHT+10.f,WALL_BOTTOM+10.f) ||
            hit(WALL_LEFT-10.f,WALL_TOP,WALL_LEFT+10.f,WALL_BOTTOM) || east;
+}
+bool sandboxWallBlocked(const World& w,Vec2 p,float radius){
+    return woodWallHit(w,p,radius) || sandboxEnclosureBlocked(w,p,radius);
 }
 bool interactSandboxGate(World& w){
     if(w.scene!=Scene::SANDBOX)return false;
