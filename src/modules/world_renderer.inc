@@ -600,56 +600,45 @@ bool sandboxGrassOverlapsTree(World& w,float left,float top,float width,float he
 // eight-ROW directional atlas. The slime can travel in all 8 directions;
 // until directional art exists each direction uses the same bounce frames.
 void drawSandboxSlime(SDL_Renderer* r,const World& w,const ArtAssets& art,bool foreground){
-    if(!art.slimeAtlas || w.slime.hp<=0)return;
-    if((w.slime.pos.y>w.hero.pos.y)!=foreground)return;
+    if(!art.slimeAtlas)return;
     float width=0.f,height=0.f;
     if(!SDL_GetTextureSize(art.slimeAtlas,&width,&height) ||
        width<8.f || height<1.f)return;
     const float camX=w.hero.pos.x-WIDTH*.5f;
     const float camY=w.hero.pos.y-HEIGHT*.5f;
-    const float x=w.slime.pos.x-camX,y=w.slime.pos.y-camY;
-    if(x<-100.f || x>WIDTH+100.f || y<-120.f || y>HEIGHT+80.f)return;
     constexpr int FRAMES=8;
-    const int frame=int(w.slime.animationTime*10.f)%FRAMES;
     const float cellWidth=width/float(FRAMES);
-    // The sheet has generous transparent padding above/below each frame.
-    // Crop vertically so the on-screen slime is readable at RPG scale.
-    const SDL_FRect source{float(frame)*cellWidth,height*.36f,
-                           cellWidth,height*.31f};
-    const SDL_FRect dest{x-37.f,y-70.f,74.f,76.f};
-    // Soft ground shadow conveys foot position independent of bounce pose.
-    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(r,20,49,24,105);
-    const SDL_FRect shadow{x-24.f,y-7.f,48.f,9.f};
-    SDL_RenderFillRect(r,&shadow);
-    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
-    if(w.slime.hurtFlash>0.f)
-        SDL_SetTextureColorMod(art.slimeAtlas,255,125,125);
-    SDL_RenderTexture(r,art.slimeAtlas,&source,&dest);
-    SDL_SetTextureColorMod(art.slimeAtlas,255,255,255);
-    // Enemy life and windup are visible to the player.
-    SDL_SetRenderDrawColor(r,37,44,31,255);
-    const SDL_FRect hpBack{x-31.f,y-81.f,62.f,7.f};
-    SDL_RenderFillRect(r,&hpBack);
-    SDL_SetRenderDrawColor(r,104,208,79,255);
-    const SDL_FRect hpFill{x-30.f,y-80.f,
-                           60.f*float(w.slime.hp)/45.f,5.f};
-    SDL_RenderFillRect(r,&hpFill);
-    if(w.slime.attacking){
-        SDL_SetRenderDrawColor(r,237,105,59,255);
-        const SDL_FRect warning{x-24.f,y-86.f,48.f,3.f};
-        SDL_RenderFillRect(r,&warning);
+    for(const auto& slime:w.slimes){
+        if(!slime.alive())continue;
+        if((slime.pos.y>w.hero.pos.y)!=foreground)continue;
+        const float x=slime.pos.x-camX,y=slime.pos.y-camY;
+        if(x<-70.f || x>WIDTH+70.f || y<-100.f || y>HEIGHT+75.f)continue;
+        const int frame=int(slime.animationTime*10.f)%FRAMES;
+        const SDL_FRect source{float(frame)*cellWidth,height*.36f,
+                               cellWidth,height*.31f};
+        // Previously 74x76; now about half-size to match small enemies.
+        const SDL_FRect dest{x-21.f,y-42.f-slime.hopHeight,42.f,43.f};
+        SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(r,20,49,24,90);
+        const SDL_FRect shadow{x-15.f,y-4.f,30.f,5.f};
+        SDL_RenderFillRect(r,&shadow);
+        SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
+        if(slime.hurtFlash>0.f)
+            SDL_SetTextureColorMod(art.slimeAtlas,255,125,125);
+        SDL_RenderTexture(r,art.slimeAtlas,&source,&dest);
+        SDL_SetTextureColorMod(art.slimeAtlas,255,255,255);
+        SDL_SetRenderDrawColor(r,37,44,31,255);
+        const SDL_FRect hpBack{x-21.f,y-48.f-slime.hopHeight,42.f,5.f};
+        SDL_RenderFillRect(r,&hpBack);
+        SDL_SetRenderDrawColor(r,104,208,79,255);
+        const SDL_FRect hpFill{x-20.f,y-47.f-slime.hopHeight,
+                               40.f*float(slime.hp)/45.f,3.f};
+        SDL_RenderFillRect(r,&hpFill);
+        if(slime.damageFloat>0.f)
+            fillText(r,std::to_string(slime.lastDamage),int(x)-8,
+                     int(y)-71-int((.65f-slime.damageFloat)*20.f),
+                     1,255,229,144);
     }
-    if(w.slime.damageFloat>0.f)
-        fillText(r,std::to_string(w.slime.lastDamage),int(x)-10,
-                 int(y)-113-int((.65f-w.slime.damageFloat)*26.f),
-                 2,255,229,144);
-    static constexpr const char* directions[8]={
-        "UP","UP-RIGHT","RIGHT","DOWN-RIGHT",
-        "DOWN","DOWN-LEFT","LEFT","UP-LEFT"
-    };
-    fillText(r,directions[w.slime.direction%8],int(x)-45,int(y)-91,
-             1,243,246,194);
 }
 void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foreground){
     if(!art.oakTree)return;
