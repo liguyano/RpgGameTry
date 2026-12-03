@@ -387,6 +387,24 @@ bool sandboxHorizontalGateOpen(const World& w){
 bool sandboxVerticalGateOpen(const World& w){
     return w.time < w.verticalGateUntil;
 }
+// Building cells are 32x32 world tiles, shared by placement, renderer,
+// hero and monster collision. Pack signed grid coordinates without UB.
+uint64_t woodWallKey(int cellX,int cellY){
+    return (uint64_t(uint32_t(cellX))<<32)|uint32_t(cellY);
+}
+bool woodWallHit(const World& w,Vec2 p,float radius){
+    constexpr float CELL=32.f;
+    const int minX=int(std::floor((p.x-radius)/CELL));
+    const int maxX=int(std::floor((p.x+radius)/CELL));
+    const int minY=int(std::floor((p.y-radius)/CELL));
+    const int maxY=int(std::floor((p.y+radius)/CELL));
+    for(int y=minY;y<=maxY;++y)for(int x=minX;x<=maxX;++x)
+        if(w.builtWoodWalls.count(woodWallKey(x,y)) &&
+           p.x+radius>float(x)*CELL && p.x-radius<float(x+1)*CELL &&
+           p.y+radius>float(y)*CELL && p.y-radius<float(y+1)*CELL)
+            return true;
+    return false;
+}
 bool sandboxWallBlocked(const World& w,Vec2 p,float radius){
     auto hit=[&](float l,float t,float rr,float b){
         return p.x+radius>l && p.x-radius<rr &&
@@ -403,7 +421,7 @@ bool sandboxWallBlocked(const World& w,Vec2 p,float radius){
         ?hit(WALL_RIGHT-10.f,WALL_TOP,WALL_RIGHT+10.f,GATE_Y-V_GATE_HEIGHT*.5f) ||
          hit(WALL_RIGHT-10.f,GATE_Y+V_GATE_HEIGHT*.5f,WALL_RIGHT+10.f,WALL_BOTTOM)
         :hit(WALL_RIGHT-10.f,WALL_TOP,WALL_RIGHT+10.f,WALL_BOTTOM));
-    return north ||
+    return woodWallHit(w,p,radius) || north ||
            hit(WALL_LEFT-10.f,WALL_BOTTOM-10.f,WALL_RIGHT+10.f,WALL_BOTTOM+10.f) ||
            hit(WALL_LEFT-10.f,WALL_TOP,WALL_LEFT+10.f,WALL_BOTTOM) || east;
 }
