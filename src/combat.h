@@ -13,7 +13,10 @@ constexpr float ENEMY_ATTACK_RANGE=37.f;
 constexpr float ENEMY_WINDUP=.46f;
 constexpr float ENEMY_RECOVERY=.83f;
 constexpr float ENEMY_STAGGER=.27f;
-constexpr float HERO_INVULNERABILITY=.55f;
+constexpr float HERO_INVULNERABILITY=.20f;
+constexpr float HERO_HIT_STUN=.10f;
+constexpr float HERO_HURT_FLASH=.20f;
+constexpr float HERO_KNOCKBACK=18.f;
 inline game::Vec2 toward(game::Vec2 a,game::Vec2 b){
     return game::normalized({b.x-a.x,b.y-a.y});
 }
