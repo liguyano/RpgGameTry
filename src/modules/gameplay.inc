@@ -84,6 +84,9 @@ bool sandboxSlimeWorldBlocked(World& w,Vec2 from,Vec2 p){
     }
     return false;
 }
+// Declared below after the terrain helper definitions.
+void updateSandboxCamera(World& w);
+
 // Unified damage reaction for any hostile attack. Successful damage applies
 // the 0.2s i-frames, 0.1s action stun, a brief red flash and gentle knockback.
 // Move only through valid scenery; an enemy never pushes the hero through walls.
