@@ -153,13 +153,16 @@ void interact(World& w){
     if(w.scene==Scene::HOME && w.hero.pos.y>HEIGHT-130 && w.hero.pos.x>395 && w.hero.pos.x<570){
         w.story=4;goVillage(w);return;
     }
-    if(w.story==4 && withinRange(w.hero.pos,npcPosition(w,0),75)){
+    if(w.story==4 && withinRange(w.hero.pos,w.scene==Scene::SANDBOX && w.largeVillage
+        ?sandboxVillageWorld(npcPosition(w,0)):npcPosition(w,0),75)){
         w.story=5;showDialogue(w,"ELDER ROWAN","A STRANGE SMOKE RISES IN THE EAST.\nASK THE MERCHANT WHAT SHE SAW.");return;
     }
-    if(w.story==5 && withinRange(w.hero.pos,npcPosition(w,1),75)){
+    if(w.story==5 && withinRange(w.hero.pos,w.scene==Scene::SANDBOX && w.largeVillage
+        ?sandboxVillageWorld(npcPosition(w,1)):npcPosition(w,1),75)){
         w.story=6;showDialogue(w,"MERCHANT","MY CART HORSES FLED THE EAST ROAD.\nTHE GUARD MAY KNOW MORE.");return;
     }
-    if(w.story==6 && withinRange(w.hero.pos,npcPosition(w,2),75)){
+    if(w.story==6 && withinRange(w.hero.pos,w.scene==Scene::SANDBOX && w.largeVillage
+        ?sandboxVillageWorld(npcPosition(w,2)):npcPosition(w,2),75)){
         w.story=7;showDialogue(w,"GUARD","I HEARD SCREAMS BEYOND THE FIELD.\nTAKE CARE IF YOU INVESTIGATE.");return;
     }
     if(w.scene==Scene::VILLAGE &&
