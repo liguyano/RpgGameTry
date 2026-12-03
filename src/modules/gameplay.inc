@@ -384,9 +384,39 @@ void pruneSandboxTerrainData(World& w){
     }
 }
 
+void updateSandboxSlime(World& w,float dt){
+    if(w.scene!=Scene::SANDBOX)return;
+    static constexpr Vec2 headings[8]={
+        {0.f,-1.f},{.7071068f,-.7071068f},{1.f,0.f},
+        {.7071068f,.7071068f},{0.f,1.f},
+        {-.7071068f,.7071068f},{-1.f,0.f},
+        {-.7071068f,-.7071068f}
+    };
+    // One patrol cycle visits every compass direction, then repeats.
+    w.slimeDirectionTime+=dt;
+    w.slimeAnimTime+=dt;
+    constexpr float DIR_DURATION=.75f,SPEED=58.f;
+    while(w.slimeDirectionTime>=DIR_DURATION){
+        w.slimeDirectionTime-=DIR_DURATION;
+        w.slimeDirection=(w.slimeDirection+1)%8;
+    }
+    const Vec2 dir=headings[w.slimeDirection];
+    const Vec2 next{w.slimePos.x+dir.x*SPEED*dt,
+                    w.slimePos.y+dir.y*SPEED*dt};
+    // Keep this animation preview just outside the east wall, on walkable
+    // ground. Existing tree, wall, river and cliff collisions also apply.
+    if(next.x>WALL_RIGHT+45.f && next.x<-80.f &&
+       next.y>WALL_TOP+110.f && next.y<WALL_BOTTOM-100.f &&
+       !sandboxWallBlocked(w,next,14.f) &&
+       !sandboxTreeBlocked(w,next,14.f) &&
+       !sandboxHillBlocked(w.slimePos,next,14.f) &&
+       !sandboxRiverNear(next.x,next.y,20.f))
+        w.slimePos=next;
+}
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
     w.time+=dt;
+    updateSandboxSlime(w,dt);
     // Cap stale gameplay terrain without doing a map scan every frame.
     // A scene reset leaves all persistent tree and drop state untouched.
     if(w.scene==Scene::SANDBOX){
