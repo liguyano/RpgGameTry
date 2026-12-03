@@ -530,11 +530,14 @@ void updateSandboxSlime(World& w,float dt){
                 slime.contactDamageTimer=JUMP_PERIOD;
                 if(w.hero.hp<=0)w.lost=true;
             }
-            continue;
+            // Do not stop horizontal movement while stomping:
+            // the first collision hits and the slime keeps bouncing through
+            // the player instead of freezing in place.
+        }else{
+            slime.attacking=false;
+            slime.bounceTime=0.f;
+            slime.hopHeight=0.f;
         }
-        slime.attacking=false;
-        slime.bounceTime=0.f;
-        slime.hopHeight=0.f;
         Vec2 direction{};
         if(alert){
             direction=toward;
