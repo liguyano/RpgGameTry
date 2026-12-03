@@ -1738,9 +1738,10 @@ void drawWoodWallSprite(SDL_Renderer* r,SDL_Texture* texture,
                {x+tile+sideWidth,y+tile+wallHeight-5.f},
                {x+tile,y+tile+wallHeight}}},2,.72f);
     }
-    // Top: the back edge skews left four pixels; adjacent top quads still
-    // align along the 32px tiling grid and maintain their material.
-    face({{{x-4.f,y},{x+tile-4.f,y},
+    // The top faces share exact 32px edges with horizontal and vertical
+    // neighbors. Do not shear each separate tile: that creates narrow gaps
+    // between rows. The visible right face supplies the depth cue instead.
+    face({{{x,y},{x+tile,y},
            {x+tile,y+tile},{x,y+tile}}},0,1.f);
     // Front: only an exposed south-facing boundary has a visible facade.
     // The next block to the south covers this face with its own roof.
