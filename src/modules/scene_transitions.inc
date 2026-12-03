@@ -7,6 +7,8 @@ void goVillage(World& w){
         w.hero.pos={GATE_X,WALL_TOP+48.f};
         spawnNorthGateSlimes(w);
         spawnNorthGateZombies(w);
+    spawnNorthGateShooters(w);
+        spawnNorthGateShooters(w);
         w.hero.facing={0.f,-1.f};w.hero.moving=false;
         w.dialogue.clear();updateSandboxCamera(w);return;
     }
@@ -85,6 +87,7 @@ void enterSandbox(World& w){
     w.dialogue.clear();
     w.enemies.clear();
     w.arrows.clear();
+    w.enemyArrows.clear();
     updateSandboxCamera(w);
     // Preload the actual spawn location, not the old origin chunk.
     const int tx=int(std::floor(w.hero.pos.x/float(SANDBOX_TILE)));
