@@ -1702,20 +1702,30 @@ void drawFootstepParticles(SDL_Renderer* renderer,
 // cuboids. Only the perimeter of each connected structure has vertical faces.
 // Quads are stretched over each contiguous run to avoid repeating borders
 // between cells; no GPU readback or extra render target is required.
+// Center-cut square samples from the three faces in wall.png.
+// Original artwork includes black/transparent padding and a dark frame:
+// UVs below keep just the inner wooden square (about 374x374 source pixels).
+// Use the exact same sampling for the placement ghost and cached wall mesh.
+struct WoodWallUV { float u0,v0,u1,v1; };
+constexpr WoodWallUV woodWallUV(int face){
+    constexpr WoodWallUV samples[3]={
+        {.107f,.216f,.291f,.706f}, // TOP, horizontal planks
+        {.435f,.216f,.619f,.706f}, // FRONT, upright planks
+        {.766f,.216f,.950f,.706f}  // RIGHT, upright planks
+    };
+    return samples[face<0?0:face>2?2:face];
+}
 void woodWallFace(SDL_Renderer* renderer,SDL_Texture* texture,
                   SDL_FPoint tl,SDL_FPoint tr,SDL_FPoint br,SDL_FPoint bl,
                   int material,float shade){
     if(!texture)return;
-    struct UV {float u0,u1;};
-    constexpr UV faces[3]={{.087f,.315f},{.416f,.644f},{.747f,.974f}};
-    constexpr float v0=.176f,v1=.855f;
-    const UV uv=faces[std::clamp(material,0,2)];
+    const WoodWallUV uv=woodWallUV(material);
     const SDL_FColor tint{shade,shade,shade,1.f};
     SDL_Vertex vertices[4]{};
-    vertices[0].position=tl; vertices[0].tex_coord={uv.u0,v0};
-    vertices[1].position=tr; vertices[1].tex_coord={uv.u1,v0};
-    vertices[2].position=br; vertices[2].tex_coord={uv.u1,v1};
-    vertices[3].position=bl; vertices[3].tex_coord={uv.u0,v1};
+    vertices[0].position=tl; vertices[0].tex_coord={uv.u0,uv.v0};
+    vertices[1].position=tr; vertices[1].tex_coord={uv.u1,uv.v0};
+    vertices[2].position=br; vertices[2].tex_coord={uv.u1,uv.v1};
+    vertices[3].position=bl; vertices[3].tex_coord={uv.u0,uv.v1};
     for(auto& v:vertices)v.color=tint;
     constexpr int indices[6]={0,1,2,0,2,3};
     SDL_RenderGeometry(renderer,texture,vertices,4,indices,6);
@@ -1754,15 +1764,12 @@ struct WoodWallSurfaceCache {
 void appendWoodWallQuad(WoodWallRowMesh& mesh,
                         SDL_FPoint tl,SDL_FPoint tr,
                         SDL_FPoint br,SDL_FPoint bl,int material,float shade){
-    struct UV { float u0,u1; };
-    constexpr UV faces[3]={{.087f,.315f},{.416f,.644f},{.747f,.974f}};
-    constexpr float v0=.176f,v1=.855f;
-    const UV uv=faces[std::clamp(material,0,2)];
+    const WoodWallUV uv=woodWallUV(material);
     const SDL_FColor color{shade,shade,shade,1.f};
     const int first=int(mesh.vertices.size());
     const SDL_FPoint positions[4]={tl,tr,br,bl};
-    const SDL_FPoint texCoords[4]={{uv.u0,v0},{uv.u1,v0},
-                                   {uv.u1,v1},{uv.u0,v1}};
+    const SDL_FPoint texCoords[4]={{uv.u0,uv.v0},{uv.u1,uv.v0},
+                                   {uv.u1,uv.v1},{uv.u0,uv.v1}};
     for(int i=0;i<4;++i){
         SDL_Vertex vertex{};
         vertex.position=positions[i];
