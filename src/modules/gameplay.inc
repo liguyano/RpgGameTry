@@ -84,6 +84,40 @@ bool sandboxSlimeWorldBlocked(World& w,Vec2 from,Vec2 p){
     }
     return false;
 }
+// Unified damage reaction for any hostile attack. Successful damage applies
+// the 0.2s i-frames, 0.1s action stun, a brief red flash and gentle knockback.
+// Move only through valid scenery; an enemy never pushes the hero through walls.
+bool damageHero(World& w,int rawDamage,Vec2 source){
+    if(w.hero.hurtTimer>0.f || w.lost || w.won)return false;
+    const int dealt=equipment::hitDamage(rawDamage,equipment::defense(w.equipped));
+    w.hero.hp=game::damage(w.hero.hp,dealt);
+    w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
+    w.hero.hitStunTimer=combat::HERO_HIT_STUN;
+    w.hero.hurtFlashTimer=combat::HERO_HURT_FLASH;
+    // Interrupted shots must not release a charged arrow after the hit.
+    w.hero.bowCharging=false;
+    w.hero.bowChargeTimer=0.f;
+    w.hero.mouseAimActive=false;
+    w.axeHoldActive=false;
+    w.axeChargeTimer=0.f;
+    w.hero.slashTimer=0.f;
+    Vec2 dir=normalized({w.hero.pos.x-source.x,w.hero.pos.y-source.y});
+    if(dir.x==0.f && dir.y==0.f)dir=normalized(w.hero.facing);
+    for(int step=0;step<6;++step){
+        const Vec2 next{w.hero.pos.x+dir.x*combat::HERO_KNOCKBACK/6.f,
+                        w.hero.pos.y+dir.y*combat::HERO_KNOCKBACK/6.f};
+        bool blocked=false;
+        if(w.scene==Scene::SANDBOX)
+            blocked=sandboxSlimeWorldBlocked(w,w.hero.pos,next);
+        else if(w.scene==Scene::OUTSKIRTS)
+            blocked=east_map::blocked(next);
+        if(blocked)break;
+        w.hero.pos=next;
+    }
+    if(w.scene==Scene::SANDBOX)updateSandboxCamera(w);
+    if(w.hero.hp<=0)w.lost=true;
+    return true;
+}
 bool beginAxeChop(World& w,float screenX,float screenY){
     if((w.scene!=Scene::SANDBOX && w.scene!=Scene::VILLAGE) ||
        w.quickSlots[size_t(w.quickSelected)]!=2)return false;
@@ -139,7 +173,7 @@ void attack(World& w){
     // Never fall through to the generic sword slash (including Space key).
     if(w.quickSlots[size_t(w.quickSelected)]==2)return;
     if(!w.dialogue.empty() || w.inventoryOpen || w.shopMenu ||
-       w.won || w.lost)return;
+       w.hero.hitStunTimer>0.f || w.won || w.lost)return;
     const int activeItem=w.quickSlots[size_t(w.quickSelected)];
     if(activeItem==3){
         if(!w.hero.bowCharging){
@@ -529,12 +563,7 @@ void updateSandboxSlime(World& w,float dt){
             if(!slime.attacking){
                 slime.attacking=true;
                 slime.bounceTime=0.f;
-                if(w.hero.hurtTimer<=0.f){
-                    w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
-                        7,equipment::defense(w.equipped)));
-                    w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
-                    if(w.hero.hp<=0)w.lost=true;
-                }
+                damageHero(w,7,slime.pos);
                 slime.contactDamageTimer=.55f;
             }
             slime.bounceTime+=dt;
@@ -544,11 +573,8 @@ void updateSandboxSlime(World& w,float dt){
             // Damage at each landing, not every frame of overlap.
             if(phase>.75f && slime.contactDamageTimer<=0.f &&
                w.hero.hurtTimer<=0.f){
-                w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
-                    7,equipment::defense(w.equipped)));
-                w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
+                damageHero(w,7,slime.pos);
                 slime.contactDamageTimer=JUMP_PERIOD;
-                if(w.hero.hp<=0)w.lost=true;
             }
             // Do not stop horizontal movement while stomping:
             // the first collision hits and the slime keeps bouncing through
@@ -632,11 +658,8 @@ void updateSandboxZombies(World& w,float dt){
            w.hero.hurtTimer<=0.f &&
            !sandboxWallBlocked(w,{(zombie.pos.x+w.hero.pos.x)*.5f,
                                   (zombie.pos.y+w.hero.pos.y)*.5f},5.f)){
-            w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
-                11,equipment::defense(w.equipped)));
-            w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
+            damageHero(w,11,zombie.pos);
             zombie.attackCooldown=1.35f;
-            if(w.hero.hp<=0)w.lost=true;
         }
         if(distance>520.f || distance<30.f)continue;
         // Zombies hold wider left/right approach slots than slimes.
@@ -799,12 +822,7 @@ void updateEnemyArrows(World& w,float dt){
                 }
                 it->pos=next;
                 if(game::distanceSquared(it->pos,w.hero.pos)<16.f*16.f){
-                    if(w.hero.hurtTimer<=0.f){
-                        w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
-                            it->damage,equipment::defense(w.equipped)));
-                        w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
-                        if(w.hero.hp<=0)w.lost=true;
-                    }
+                    damageHero(w,it->damage,it->pos);
                     remove=true;break;
                 }
             }
@@ -937,9 +955,12 @@ void update(World& w,const bool* keys,float dt){
     updateArrows(w,dt);
     w.hero.moving=false;
     w.hero.hurtTimer=std::max(0.f,w.hero.hurtTimer-dt);
+    w.hero.hitStunTimer=std::max(0.f,w.hero.hitStunTimer-dt);
+    w.hero.hurtFlashTimer=std::max(0.f,w.hero.hurtFlashTimer-dt);
     Vec2 input{static_cast<float>(int(keys[SDL_SCANCODE_D])-int(keys[SDL_SCANCODE_A])),
                static_cast<float>(int(keys[SDL_SCANCODE_S])-int(keys[SDL_SCANCODE_W]))};
     auto dir=normalized(input);
+    if(w.hero.hitStunTimer>0.f)dir={0.f,0.f};
     if(dir.x!=0 || dir.y!=0){
         if(!(w.hero.bowCharging && w.hero.mouseAimActive))
             w.hero.facing=dir;
