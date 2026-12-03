@@ -34,7 +34,7 @@ namespace {
 constexpr int SCALE=1;
 constexpr float PLAYER_SPEED=155.f;
 constexpr float ENEMY_SPEED=56.f;
-constexpr int MAX_HEALTH=100;
+constexpr int MAX_HEALTH=20;
 
 // The game still uses a single translation unit to retain internal helpers
 // and avoid linkage changes while its subsystems are being modularized.
