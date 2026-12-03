@@ -164,6 +164,31 @@ bool sandboxTreeBlocked(World& w,Vec2 p,float radius){
     }
     return false;
 }
+// Reject decorative grass whose drawn rectangle would overlap a standing oak.
+// Check real sprite bounds, not only the tree's collision circle. Felled trees
+// no longer exclude grass. The 7-tile tree grid keeps this local and cheap.
+bool sandboxGrassOverlapsTree(World& w,float left,float top,float width,float height){
+    const float centerX=left+width*.5f;
+    const float centerY=top+height*.5f;
+    const int tileX=int(std::floor(centerX/float(SANDBOX_TILE)));
+    const int tileY=int(std::floor(centerY/float(SANDBOX_TILE)));
+    const int cellX=int(std::floor(double(tileX)/7.0));
+    const int cellY=int(std::floor(double(tileY)/7.0));
+    constexpr float oakHalfWidth=75.f,oakHeight=150.f;
+    for(int cy=cellY-2;cy<=cellY+2;cy++)
+        for(int cx=cellX-2;cx<=cellX+2;cx++){
+            Vec2 base;
+            if(!sandboxTreePosition(w,cx,cy,base) || sandboxTreeRemoved(w,cx,cy))continue;
+            // Allow an extra 8px horizontally for the tree's hit animation sway.
+            const float treeLeft=base.x-oakHalfWidth-8.f;
+            const float treeRight=base.x+oakHalfWidth+8.f;
+            const float treeTop=base.y-oakHeight;
+            const float treeBottom=base.y;
+            if(left<treeRight && left+width>treeLeft &&
+               top<treeBottom && top+height>treeTop)return true;
+        }
+    return false;
+}
 void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foreground){
     if(!art.oakTree)return;
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
@@ -640,6 +665,8 @@ void drawSandboxHighGrass(SDL_Renderer* r,World& w,const ArtAssets& art,bool for
         // Tall, broad cover instead of thin decorative meadow blades.
         const float height=100.f+float((h>>23)%33U);
         const float width=height*aspect*1.3f;
+        if(sandboxGrassOverlapsTree(w,baseX-width*.5f,baseY-height,width,height))
+            continue;
         const SDL_FRect dst{baseX-camX-width*.5f,baseY-camY-height,width,height};
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
         SDL_RenderTexture(r,art.highGrass,nullptr,&dst);
@@ -666,6 +693,9 @@ void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art){
         const float drawW=drawH*(sourceW/sourceH);
         const float worldX=float(tx*SANDBOX_TILE+5+int((h>>20)%22U));
         const float worldY=float(ty*SANDBOX_TILE+7+int((h>>25)%18U));
+        if(sandboxGrassOverlapsTree(const_cast<World&>(w),
+                                      worldX-drawW*.5f,worldY-drawH,drawW,drawH))
+            continue;
         const SDL_FRect dst{worldX-camX-drawW*.5f,worldY-camY-drawH,drawW,drawH};
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
         SDL_RenderTexture(r,texture,nullptr,&dst);
