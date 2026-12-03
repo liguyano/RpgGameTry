@@ -49,8 +49,13 @@ if(WIN32 AND EXISTS "${SDL3_TTF_BUNDLED_PREFIX}/lib/cmake/SDL3_ttf/SDL3_ttfConfi
 endif()
 find_package(SDL3_ttf CONFIG QUIET)
 
-add_executable(medieval_rpg src/main.cpp)
-# Implementation fragments are included (not independently compiled) by main.cpp.
+# Game loop and reusable entity hierarchy compile as separate translation units.
+add_library(rpg_actors STATIC src/actors.cpp)
+target_include_directories(rpg_actors PUBLIC src)
+add_executable(medieval_rpg src/main.cpp src/game_app.cpp)
+target_link_libraries(medieval_rpg PRIVATE rpg_actors)
+# Transitional implementation fragments are included only by game_app.cpp.
+# They remain HEADER_FILE_ONLY until interfaces are extracted safely.
 # List them for IDE navigation without adding duplicate object definitions.
 target_sources(medieval_rpg PRIVATE
     src/modules/world_state.inc
@@ -136,5 +141,6 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(game_tests tests/game_tests.cpp)
     target_include_directories(game_tests PRIVATE src)
+    target_link_libraries(game_tests PRIVATE rpg_actors)
     add_test(NAME game_logic COMMAND game_tests)
 endif()
