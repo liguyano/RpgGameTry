@@ -543,7 +543,10 @@ void updateSandboxSlime(World& w,float dt){
         }
         Vec2 direction{};
         if(alert){
-            direction=toward;
+            // Staggered surround: each slime selects an individual approach
+            // arc while a touching slime can still press onto the player.
+            direction=sandbox_ai::heading(w.slimes,index,w.hero.pos,
+                                           42.f,35.f,58.f,-.35f);
         }else{
             slime.directionTime+=dt;
             while(slime.directionTime>=.95f){
@@ -559,14 +562,10 @@ void updateSandboxSlime(World& w,float dt){
             const Vec2 next{slime.pos.x+heading.x*speed*dt,
                             slime.pos.y+heading.y*speed*dt};
             if(sandboxSlimeWorldBlocked(w,slime.pos,next))return false;
-            // Avoid the pack becoming a single merged sprite, but allow
-            // multiple slimes to surround and individually stomp the hero.
-            for(size_t j=0;j<w.slimes.size();++j){
-                if(j==index || !w.slimes[j].alive())continue;
-                if(game::distanceSquared(next,w.slimes[j].pos)<17.f*17.f &&
-                   game::distanceSquared(next,w.hero.pos)>38.f*38.f)
-                    return false;
-            }
+            // Separation is handled by a soft steering force. A rigid
+            // neighbor collision check created a permanent traffic jam
+            // when several slimes tried to pass around a tree.
+            // Physical scenery is still solid; allies may slide past.
             slime.pos=next;
             return true;
         };
@@ -601,7 +600,8 @@ void spawnNorthGateZombies(World& w){
 }
 void updateSandboxZombies(World& w,float dt){
     if(w.scene!=Scene::SANDBOX)return;
-    for(auto& zombie:w.zombies){
+    for(size_t index=0;index<w.zombies.size();++index){
+        auto& zombie=w.zombies[index];
         if(!zombie.alive())continue;
         zombie.animationTime+=dt;
         zombie.attackCooldown=std::max(0.f,zombie.attackCooldown-dt);
@@ -622,7 +622,12 @@ void updateSandboxZombies(World& w,float dt){
             if(w.hero.hp<=0)w.lost=true;
         }
         if(distance>520.f || distance<30.f)continue;
-        zombie.facing=toward;
+        // Zombies hold wider left/right approach slots than slimes.
+        // They still turn their sprite to face the actual travel direction.
+        const Vec2 preferred=sandbox_ai::heading(w.zombies,index,w.hero.pos,
+                                                  58.f,50.f,63.f,1.10f);
+        if(sandbox_ai::length(preferred)<.01f)continue;
+        zombie.facing=preferred;
         const float speed=48.f;
         auto advance=[&](Vec2 dir){
             if(dir.x==0.f && dir.y==0.f)return false;
@@ -631,14 +636,14 @@ void updateSandboxZombies(World& w,float dt){
             if(sandboxSlimeWorldBlocked(w,zombie.pos,next))return false;
             zombie.pos=next;return true;
         };
-        if(!advance(toward)){
-            const Vec2 side{-toward.y,toward.x};
-            if(!advance({toward.x,0.f}) &&
-               !advance({0.f,toward.y}) &&
-               !advance(normalized({toward.x+side.x*.75f,
-                                    toward.y+side.y*.75f})))
-                advance(normalized({toward.x-side.x*.75f,
-                                    toward.y-side.y*.75f}));
+        if(!advance(preferred)){
+            const Vec2 side{-preferred.y,preferred.x};
+            if(!advance({preferred.x,0.f}) &&
+               !advance({0.f,preferred.y}) &&
+               !advance(normalized({preferred.x+side.x*.75f,
+                                    preferred.y+side.y*.75f})))
+                advance(normalized({preferred.x-side.x*.75f,
+                                    preferred.y-side.y*.75f}));
         }
     }
 }
