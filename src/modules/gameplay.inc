@@ -460,7 +460,13 @@ void updateSandboxSlime(World& w,float dt){
         if(w.slimeAttackWindup<=0.f){
             w.slimeAttacking=false;
             w.slimeAttackCooldown=1.45f;
-            if(distance<47.f && w.hero.hurtTimer<=0.f){
+            // Both bodies must be on the same side of a closed wall.
+            // Otherwise the slime could hit the hero through the north gate.
+            const Vec2 midpoint{(w.slimePos.x+w.hero.pos.x)*.5f,
+                                (w.slimePos.y+w.hero.pos.y)*.5f};
+            if(distance<47.f && w.hero.hurtTimer<=0.f &&
+               !sandboxWallBlocked(w,midpoint,3.f) &&
+               !sandboxHillBlocked(w.slimePos,w.hero.pos,3.f)){
                 w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
                     10,equipment::defense(w.equipped)));
                 w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
