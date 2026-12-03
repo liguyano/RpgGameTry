@@ -1028,11 +1028,68 @@ void update(World& w,const bool* keys,float dt){
             else moveBody(w.hero.pos,{dir.x*PLAYER_SPEED,dir.y*PLAYER_SPEED},dt,11);
         }
     }
-    // Update lightweight footstep particles at the *actual* moved distance.
-    // No dust is created when blocked by collision, indoors, or standing still.
+    // Pick the surface under the feet. Cobblestones are rendered over grass,
+    // so evaluate painted village/demo roads before the underlying terrain.
+    footsteps::Surface footSurface=footsteps::Surface::Grass;
     const int particleScene=w.scene==Scene::VILLAGE?1:
-                            w.scene==Scene::OUTSKIRTS?2:0;
-    footsteps::update(w.steps,particleScene,previousFeet,w.hero.pos,dt);
+                            w.scene==Scene::OUTSKIRTS?2:
+                            w.scene==Scene::SANDBOX?3:0;
+    if(w.scene==Scene::SANDBOX){
+        const Vec2 feet=w.hero.pos;
+        bool onStone=false;
+        if(w.largeVillage && sandboxVillageContains(feet,35.f)){
+            const Vec2 local=sandboxVillageLocal(feet);
+            const Vec2 fountain=village::fountainCenter();
+            const float dx=local.x-fountain.x,dy=local.y-fountain.y;
+            onStone=dx*dx+dy*dy>=115.f*115.f &&
+                    sandboxVillageRoadDistance(feet)<19.f;
+        }
+        // The short curved cobblestone test road near sandbox (70,100).
+        if(!onStone && feet.x>=45.f && feet.x<=380.f &&
+           feet.y>=55.f && feet.y<=235.f){
+            const Vec2 points[4]={{70.f,100.f},{142.f,63.f},
+                                  {245.f,206.f},{350.f,145.f}};
+            float best=1.0e9f;
+            Vec2 previous=points[0];
+            for(int segment=1;segment<=28;++segment){
+                const float t=float(segment)/28.f,u=1.f-t;
+                const Vec2 current{
+                    u*u*u*points[0].x+3.f*u*u*t*points[1].x+
+                    3.f*u*t*t*points[2].x+t*t*t*points[3].x,
+                    u*u*u*points[0].y+3.f*u*u*t*points[1].y+
+                    3.f*u*t*t*points[2].y+t*t*t*points[3].y
+                };
+                const float dx=current.x-previous.x,dy=current.y-previous.y;
+                const float denom=dx*dx+dy*dy;
+                const float q=denom>0.f
+                    ?std::clamp(((feet.x-previous.x)*dx+
+                                 (feet.y-previous.y)*dy)/denom,0.f,1.f):0.f;
+                const float ex=feet.x-(previous.x+q*dx);
+                const float ey=feet.y-(previous.y+q*dy);
+                best=std::min(best,ex*ex+ey*ey);
+                previous=current;
+            }
+            onStone=best<22.f*22.f;
+        }
+        if(onStone)footSurface=footsteps::Surface::Stone;
+        else if(!sandboxVillageContains(feet)){
+            const int tileX=int(std::floor(feet.x/float(SANDBOX_TILE)));
+            const int tileY=int(std::floor(feet.y/float(SANDBOX_TILE)));
+            const uint8_t terrain=sandboxTileAt(w,tileX,tileY);
+            footSurface=terrain==1?footsteps::Surface::Dirt:
+                        terrain==2?footsteps::Surface::Sand:
+                        footsteps::Surface::Grass;
+        }
+    }else if(w.scene==Scene::VILLAGE){
+        const int x=int(std::floor(w.hero.pos.x/float(TILE)));
+        const int y=int(std::floor(w.hero.pos.y/float(TILE)));
+        if(pathTile(x,y))footSurface=footsteps::Surface::Stone;
+    }else if(w.scene==Scene::OUTSKIRTS){
+        footSurface=footsteps::Surface::Dirt;
+    }
+    // Existing fixed-size emitter only advances after real movement.
+    footsteps::update(w.steps,particleScene,previousFeet,w.hero.pos,dt,
+                      true,footSurface);
     // Walk through doorways without pressing E or finishing an NPC dialogue.
     // Directional triggers prevent bouncing straight back on scene entry.
     if(dir.x!=0.f || dir.y!=0.f){
