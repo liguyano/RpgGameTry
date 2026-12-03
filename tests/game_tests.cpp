@@ -49,6 +49,15 @@ int main() {
     assert(sandbox_ai::length(steerA)>.8f);
     assert(distanceSquared(steerA,steerB)>.001f);
 
+    rpg::ZombieShooterActor archer;
+    const rpg::MonsterActor& archerBase=archer;
+    assert(archerBase.kind()==rpg::ActorKind::Monster);
+    assert(archer.hp==55 && archer.alive());
+    assert(archer.takeDamage(11) && archer.hp==44);
+    assert(archer.lastDamage==11 && archer.hurtFlash>0.f);
+    assert(archer.takeDamage(99) && !archer.alive());
+    assert(!archer.takeDamage(1));
+
     rpg::ZombieActor zombie;
     const rpg::MonsterActor& zombieAsMonster=zombie;
     assert(zombieAsMonster.kind()==rpg::ActorKind::Monster);
