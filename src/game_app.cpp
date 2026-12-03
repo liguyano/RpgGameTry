@@ -406,6 +406,22 @@ int GameApplication::run(int argc,char** argv){
             heroScreen.x-=world.hero.pos.x-WIDTH/2.f;
             heroScreen.y-=world.hero.pos.y-HEIGHT/2.f;
         }
+        // Tint the actual hero sprite sheets red on hit (including paper doll
+        // armor and experimental skeletal mode); restore before other draws.
+        const bool heroFlashing=world.hero.hurtFlashTimer>.06f;
+        auto setHeroHitTint=[&](Uint8 greenBlue){
+            for(SDL_Texture* texture:{
+                art.heroParts,art.heroArmor,art.heroBase,art.hero,
+                art.tunicAtlas}){
+                if(texture)SDL_SetTextureColorMod(texture,255,greenBlue,greenBlue);
+            }
+            for(SDL_Texture* texture:art.heroFrames)
+                if(texture)SDL_SetTextureColorMod(texture,255,greenBlue,greenBlue);
+            for(const auto& atlas:art.skeletalAtlases)
+                if(atlas.texture)
+                    SDL_SetTextureColorMod(atlas.texture,255,greenBlue,greenBlue);
+        };
+        if(heroFlashing)setHeroHitTint(75);
         const int rigDirection=hero_anim::direction(world.hero.facing);
         const auto& rig=art.skeletalAtlases[size_t(rigDirection)];
         const bool rigDrawn=world.skeletalMode && rig.ready;
@@ -431,6 +447,7 @@ int GameApplication::run(int argc,char** argv){
             }
 
         }
+        if(heroFlashing)setHeroHitTint(255);
         const int activeItem=world.quickSlots[size_t(world.quickSelected)];
         if(world.scene==Scene::SANDBOX){
             drawWoodDrops(renderer,art,world,stepCamera);
