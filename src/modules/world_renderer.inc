@@ -1614,17 +1614,38 @@ void drawFootstepParticles(SDL_Renderer* renderer,
         const float x=particle.position.x-camera.x;
         const float y=particle.position.y-camera.y;
         if(x<-10.f || x>WIDTH+10.f || y<-10.f || y>HEIGHT+10.f)continue;
-        const Uint8 alpha=Uint8(std::clamp(150.f*ratio,0.f,255.f));
-        if(particle.grass){
-            SDL_SetRenderDrawColor(renderer,135,177,80,alpha);
-        }else if(emitter.scene==1){
-            SDL_SetRenderDrawColor(renderer,187,154,111,alpha);
-        }else{
-            SDL_SetRenderDrawColor(renderer,174,157,124,alpha);
+        const Uint8 alpha=Uint8(std::clamp(185.f*ratio,0.f,255.f));
+        Uint8 red=135,green=177,blue=80;
+        switch(particle.surface){
+            case footsteps::Surface::Grass:
+                red=particle.variant==0?89:particle.variant==1?135:167;
+                green=particle.variant==0?153:particle.variant==1?184:196;
+                blue=particle.variant==0?53:particle.variant==1?73:91;
+                break;
+            case footsteps::Surface::Dirt:
+                red=particle.variant==0?117:particle.variant==1?155:185;
+                green=particle.variant==0?70:particle.variant==1?91:122;
+                blue=particle.variant==0?45:particle.variant==1?57:78;
+                break;
+            case footsteps::Surface::Stone:
+                red=particle.variant==0?140:particle.variant==1?177:206;
+                green=particle.variant==0?136:particle.variant==1?171:198;
+                blue=particle.variant==0?126:particle.variant==1?159:179;
+                break;
+            case footsteps::Surface::Sand:
+                red=particle.variant==0?204:particle.variant==1?225:243;
+                green=particle.variant==0?172:particle.variant==1?195:218;
+                blue=particle.variant==0?112:particle.variant==1?137:170;
+                break;
         }
+        SDL_SetRenderDrawColor(renderer,red,green,blue,alpha);
         const float diameter=particle.size*(1.1f+.45f*(1.f-ratio));
-        const SDL_FRect fragment{x-diameter*.5f,y-diameter*.5f,
-                                 diameter,particle.grass?diameter*.58f:diameter};
+        // Blade-shaped green fragments, tiny drifting stone dust, and
+        // square brown clumps deliberately read as distinct surfaces.
+        const float height=particle.surface==footsteps::Surface::Grass
+            ?diameter*.45f:particle.surface==footsteps::Surface::Stone
+            ?diameter*.75f:diameter;
+        const SDL_FRect fragment{x-diameter*.5f,y-height*.5f,diameter,height};
         SDL_RenderFillRect(renderer,&fragment);
     }
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
