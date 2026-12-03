@@ -7,6 +7,7 @@
 #include "combat.h"
 #include "enemy_tactics.h"
 #include "sandbox_steering.h"
+#include "sandbox_pathfinding.h"
 #include "east_battle_map.h"
 #include "footstep_particles.h"
 #include <cassert>
@@ -48,6 +49,22 @@ int main() {
     const Vec2 steerB=sandbox_ai::heading(pack,1,{0.f,0.f},45.f,40.f,25.f);
     assert(sandbox_ai::length(steerA)>.8f);
     assert(distanceSquared(steerA,steerB)>.001f);
+
+    // A* finds a route around an obstacle instead of walking into it.
+    rpg::ZombieActor navigator;
+    navigator.pos={0.f,0.f};
+    auto blockWall=[](Vec2 /*from*/,Vec2 next){
+        return next.x>=45.f && next.x<=115.f &&
+               next.y>=-65.f && next.y<=65.f;
+    };
+    const bool routed=sandbox_path::plan(navigator.pos,{225.f,0.f},
+                                         blockWall,navigator);
+    assert(routed && navigator.routeCount>0);
+    for(int k=0;k<navigator.routeCount;++k)
+        assert(!blockWall(navigator.pos,navigator.route[k]));
+    const auto routedHeading=sandbox_path::steer(
+        navigator,{1.f,0.f},{225.f,0.f},.016f,blockWall);
+    assert(sandbox_path::distance2({0.f,0.f},routedHeading)>.5f);
 
     rpg::ZombieShooterActor archer;
     const rpg::MonsterActor& archerBase=archer;
