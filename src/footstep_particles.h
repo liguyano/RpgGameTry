@@ -8,7 +8,8 @@
 // Short-lived, allocation-free world-space particles drawn under the hero.
 // No particles are emitted when the feet cannot move (e.g. blocked by a wall).
 namespace footsteps {
-constexpr int CAPACITY=64;
+constexpr int CAPACITY=96;
+enum class Surface : std::uint8_t { Grass, Dirt, Stone, Sand };
 constexpr float STEP_DISTANCE=18.f;
 constexpr float MAX_SPAWN_DISTANCE=48.f;
 struct Particle {
@@ -17,7 +18,8 @@ struct Particle {
     float life=0.f;
     float lifetime=.45f;
     float size=2.f;
-    bool grass=false;
+    Surface surface=Surface::Grass;
+    std::uint8_t variant=0;
 };
 struct Emitter {
     std::array<Particle,CAPACITY> particles{};
@@ -41,26 +43,33 @@ inline void reset(Emitter& e,int scene){
     e.travelled=0.f;
     e.scene=scene;
 }
-inline void emit(Emitter& e,game::Vec2 foot,game::Vec2 direction,int scene){
+inline void emit(Emitter& e,game::Vec2 foot,game::Vec2 direction,Surface surface){
     const game::Vec2 tangent{-direction.y,direction.x};
-    for(int i=0;i<2;i++){
-        const float offset=(i==0?-1.f:1.f)*(4.f+random01(e)*3.f);
-        const bool grass=scene==2 && random01(e)<.65f;
+    // Grass sheds leaf bits, soil kicks up brown crumbs, stone raises fine
+    // gray dust with rare gravel flecks. Fixed pool keeps it inexpensive.
+    const int count=surface==Surface::Stone?2:3;
+    for(int i=0;i<count;i++){
+        const float offset=(i%2==0?-1.f:1.f)*(3.f+random01(e)*4.f);
         Particle& p=e.particles[static_cast<size_t>(e.next)];
         e.next=(e.next+1)%CAPACITY;
         p.position={foot.x+tangent.x*offset-direction.x*7.f,
                     foot.y+tangent.y*offset-direction.y*7.f+7.f};
-        p.velocity={tangent.x*(random01(e)*24.f-12.f)-direction.x*9.f,
-                    -9.f-random01(e)*16.f};
-        p.lifetime=.30f+random01(e)*.26f;
+        const float spread=surface==Surface::Stone?11.f:20.f;
+        p.velocity={tangent.x*(random01(e)*spread-spread*.5f)-direction.x*7.f,
+                    -(surface==Surface::Stone?4.f:10.f)-random01(e)*15.f};
+        p.lifetime=(surface==Surface::Stone?.20f:.32f)+random01(e)*.19f;
         p.life=p.lifetime;
-        p.size=grass?2.f+random01(e)*1.5f:2.5f+random01(e)*2.f;
-        p.grass=grass;
+        p.size=surface==Surface::Grass?1.5f+random01(e)*1.8f:
+               surface==Surface::Stone?1.1f+random01(e)*1.3f:
+               2.2f+random01(e)*1.8f;
+        p.surface=surface;
+        p.variant=std::uint8_t(random01(e)*3.f);
     }
 }
-// scene 1 or 2 is outdoors, 0 indoors; positions use original world coords.
+// Scenes 1, 2, and 3 are outdoors; positions use original world coords.
 inline void update(Emitter& e,int scene,game::Vec2 before,game::Vec2 after,
-                   float dt,bool allowed=true){
+                   float dt,bool allowed=true,
+                   Surface surface=Surface::Grass){
     if(e.scene!=scene)reset(e,scene);
     dt=std::clamp(dt,0.f,.05f);
     for(auto& p:e.particles){
@@ -72,16 +81,15 @@ inline void update(Emitter& e,int scene,game::Vec2 before,game::Vec2 after,
     }
     const float dx=after.x-before.x,dy=after.y-before.y;
     const float distance=std::sqrt(dx*dx+dy*dy);
-    if(!allowed || (scene!=1 && scene!=2) || distance<.2f)return;
+    if(!allowed || (scene!=1 && scene!=2 && scene!=3) || distance<.2f)return;
     // Frame spikes or teleports must not fill the entire particle pool.
     if(distance>MAX_SPAWN_DISTANCE){e.travelled=0.f;return;}
     const game::Vec2 direction{dx/distance,dy/distance};
-    const float old=e.travelled;
     e.travelled+=distance;
     while(e.travelled>=STEP_DISTANCE){
-        const float ratio=std::clamp((STEP_DISTANCE-old)/distance,0.f,1.f);
+        const float ratio=std::clamp(1.f-(e.travelled-STEP_DISTANCE)/distance,0.f,1.f);
         const game::Vec2 position{before.x+dx*ratio,before.y+dy*ratio};
-        emit(e,position,direction,scene);
+        emit(e,position,direction,surface);
         e.travelled-=STEP_DISTANCE;
     }
 }
