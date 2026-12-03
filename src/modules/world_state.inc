@@ -173,6 +173,7 @@ struct World {
     // Each slime owns independent health, bounce phase, AI and attack timers.
     std::vector<rpg::SlimeActor> slimes;
     std::vector<rpg::ZombieActor> zombies;
+    std::vector<rpg::ZombieShooterActor> shooters;
     Vec2 sandboxCamera{};
     bool returnToIntegratedVillage=false;
     float horizontalGateOpenedAt=-1000.f;
@@ -219,6 +220,7 @@ struct World {
     std::array<VillagerMotion,VILLAGER_COUNT> villagers=initialVillagers();
     std::vector<Enemy> enemies;
     std::vector<ArrowProjectile> arrows;
+    std::vector<ArrowProjectile> enemyArrows;
     bool won=false, lost=false;
     float time=0;
     float spawnTimer=0;
@@ -244,7 +246,8 @@ struct ArtAssets {
     SDL_Texture* sandboxWall=nullptr;
     SDL_Texture* sandboxDoor=nullptr;
     SDL_Texture* slimeAtlas=nullptr;
-    SDL_Texture* zombieAtlas=nullptr; // slam.png: eight animation frames in one row
+    SDL_Texture* zombieAtlas=nullptr;
+    SDL_Texture* zombieShooterAtlas=nullptr; // slam.png: eight animation frames in one row
     SDL_Texture* hero=nullptr;
     SDL_Texture* father=nullptr;
     SDL_Texture* mother=nullptr;
