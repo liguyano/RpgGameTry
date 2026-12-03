@@ -55,6 +55,9 @@ public:
     float stagger=0.f;
     int lastDamage=0;
     bool attacking=false;
+    float bounceTime=0.f;  // advances during repeated contact stomps
+    float hopHeight=0.f;   // render-only vertical displacement
+    float contactDamageTimer=0.f;
 
     bool takeDamage(int amount) noexcept override;
 };
