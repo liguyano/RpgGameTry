@@ -283,6 +283,7 @@ int main(int argc,char** argv){
             }
         }else if(world.scene==Scene::SANDBOX){
             drawSandbox(renderer,world,art);
+            drawSandboxRiver(renderer,world);
             drawSandboxTrees(renderer,world,art,false);
             drawSandboxHighGrass(renderer,world,art,false);
         }else if(world.scene==Scene::VILLAGE){
