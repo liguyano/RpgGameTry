@@ -173,6 +173,9 @@ struct World {
     std::unordered_map<uint64_t,SandboxTreeState> sandboxTreeStates;
     std::vector<WoodDrop> woodDrops;
     Vec2 sandboxCamera{};
+    float horizontalGateOpenedAt=-1000.f;
+    float horizontalGateUntil=-1000.f;
+    float verticalGateUntil=-1000.f;
     bool axeHoldActive=false;
     bool axeHitThisHold=false;
     bool axeHasTarget=false;
@@ -237,6 +240,7 @@ struct ArtAssets {
     std::vector<SDL_Texture*> grassTufts;
     SDL_Texture* highGrass=nullptr;
     SDL_Texture* sandboxWall=nullptr;
+    SDL_Texture* sandboxDoor=nullptr;
     SDL_Texture* hero=nullptr;
     SDL_Texture* father=nullptr;
     SDL_Texture* mother=nullptr;
