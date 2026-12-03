@@ -610,6 +610,38 @@ void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
     drawSandboxGrassTufts(r,w,art);
 }
 
+// Tall grass is an independent, world-anchored sprite. Render in two passes
+// around the hero so blades in front of the hero cover the body naturally.
+// No chunk texture regeneration or collisions are needed.
+void drawSandboxHighGrass(SDL_Renderer* r,World& w,const ArtAssets& art,bool foreground){
+    if(!art.highGrass)return;
+    float imageW=0.f,imageH=0.f;
+    if(!SDL_GetTextureSize(art.highGrass,&imageW,&imageH) || imageW<=0.f || imageH<=0.f)return;
+    const float aspect=std::clamp(imageW/imageH,.45f,1.7f);
+    const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
+    const int minX=int(std::floor(camX/float(SANDBOX_TILE)))-3;
+    const int minY=int(std::floor(camY/float(SANDBOX_TILE)))-4;
+    const int maxX=int(std::floor((camX+WIDTH)/float(SANDBOX_TILE)))+3;
+    const int maxY=int(std::floor((camY+HEIGHT)/float(SANDBOX_TILE)))+3;
+    for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
+        // Patch-scale hash groups several nearby plants together.
+        const int patchX=int(std::floor(double(tx)/4.0));
+        const int patchY=int(std::floor(double(ty)/4.0));
+        const uint32_t patch=sandboxNoise(patchX,patchY,w.sandboxSeed^0xABCD7123U);
+        if(patch%100U>=36U)continue;
+        const uint32_t h=sandboxNoise(tx,ty,w.sandboxSeed^0x51AB916BU);
+        if(h%100U>=27U || sandboxTileAt(w,tx,ty)!=0)continue;
+        const float baseX=float(tx*SANDBOX_TILE+7+int((h>>9)%19U));
+        const float baseY=float(ty*SANDBOX_TILE+13+int((h>>17)%15U));
+        if((baseY>w.hero.pos.y)!=foreground)continue;
+        const float height=49.f+float((h>>23)%16U);
+        const float width=height*aspect;
+        const SDL_FRect dst{baseX-camX-width*.5f,baseY-camY-height,width,height};
+        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
+        SDL_RenderTexture(r,art.highGrass,nullptr,&dst);
+    }
+}
+
 void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art){
     if(art.grassTufts.empty())return;
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
