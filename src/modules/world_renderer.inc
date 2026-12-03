@@ -1267,10 +1267,16 @@ void drawArrowProjectiles(SDL_Renderer* r,const ArtAssets& art,
     for(const auto& arrow:arrows){
         const float x=arrow.pos.x-camera.x,y=arrow.pos.y-camera.y;
         const SDL_FRect dst{x-25.f,y-8.f,50.f,16.f};
+        // Embedded arrows hold still, then fade out smoothly.
+        const Uint8 alpha=arrow.embedded
+            ?Uint8(std::clamp(255.f*std::min(1.f,arrow.life/1.2f),0.f,255.f))
+            :Uint8(255);
+        SDL_SetTextureAlphaMod(art.bowAtlas,alpha);
         SDL_RenderTextureRotated(r,art.bowAtlas,&src,&dst,
                                  double(arrow.angle*180.f/combat::PI),
                                  nullptr,SDL_FLIP_NONE);
     }
+    SDL_SetTextureAlphaMod(art.bowAtlas,255);
 }
 // Render an animated sword sweep in the facing direction, after the hero.
 void drawSwordSwing(SDL_Renderer* r,const ArtAssets& art,
