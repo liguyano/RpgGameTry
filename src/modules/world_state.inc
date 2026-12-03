@@ -237,6 +237,9 @@ struct World {
     int wave=0;
 };
 
+// Building queries are implemented later in gameplay.inc but drawn earlier.
+bool canPlaceWoodWall(World& w,int cellX,int cellY);
+int woodInBag(const World& w);
 // Declared here because world_renderer.inc is included before gameplay.inc.
 uint8_t sandboxTileAt(World& w,int tx,int ty);
 
