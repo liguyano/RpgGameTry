@@ -179,6 +179,14 @@ struct World {
     int slimeDirection=0;
     float slimeDirectionTime=0.f;
     float slimeAnimTime=0.f;
+    int slimeHp=45;
+    float slimeAttackCooldown=0.f;
+    float slimeAttackWindup=0.f;
+    float slimeHurtFlash=0.f;
+    float slimeDamageFloat=0.f;
+    float slimeStagger=0.f;
+    int slimeLastDamage=0;
+    bool slimeAttacking=false;
     Vec2 sandboxCamera{};
     bool returnToIntegratedVillage=false;
     float horizontalGateOpenedAt=-1000.f;
