@@ -132,6 +132,75 @@ void fillText(SDL_Renderer* r,const std::string& text,int x,int y,int scale,
         x+=scale*4;
     }
 }
+// First open-world river prototype: a persistent meandering north/south
+// channel east of the sandbox entrance. All coordinates are world-space,
+// so camera motion and 1024px chunk boundaries cannot move the river.
+float sandboxRiverCenter(float worldY){
+    return 510.f + 70.f*std::sin(worldY/235.f)
+                 + 19.f*std::sin(worldY/73.f + .65f);
+}
+float sandboxRiverHalfWidth(float worldY){
+    return 62.f + 9.f*std::sin(worldY/151.f + 1.3f);
+}
+bool sandboxRiverNear(float worldX,float worldY,float margin=0.f){
+    return std::abs(worldX-sandboxRiverCenter(worldY)) <
+           sandboxRiverHalfWidth(worldY)+margin;
+}
+// Dynamic water is rendered after static cached ground, keeping the costly
+// ground chunks cached. The narrow stripes form smooth banks; sparse highlights
+// flow downstream using world.time and remain fixed to the river in world space.
+void drawSandboxRiver(SDL_Renderer* r,const World& w){
+    const float camX=w.hero.pos.x-WIDTH*.5f;
+    const float camY=w.hero.pos.y-HEIGHT*.5f;
+    const int first=int(std::floor(camY/3.f))*3-6;
+    const int last=int(std::ceil((camY+HEIGHT)/3.f))*3+6;
+    for(int y=first;y<=last;y+=3){
+        const float wy=float(y);
+        const float cx=sandboxRiverCenter(wy)-camX;
+        const float half=sandboxRiverHalfWidth(wy);
+        if(cx+half+12.f<0.f || cx-half-12.f>WIDTH)continue;
+        const float sy=wy-camY;
+        const float left=cx-half;
+        // A slightly irregular riverbed band and warm muddy bank.
+        SDL_FRect bank{left-7.f,sy,half*2.f+14.f,3.2f};
+        SDL_SetRenderDrawColor(r,119,114,73,255);
+        SDL_RenderFillRect(r,&bank);
+        SDL_FRect water{left,sy,half*2.f,3.2f};
+        const int shift=int(6.f*std::sin(wy/40.f-w.time*1.6f));
+        SDL_SetRenderDrawColor(r,Uint8(39+shift/3),
+                               Uint8(109+shift),Uint8(144+shift),255);
+        SDL_RenderFillRect(r,&water);
+        SDL_FRect shallowL{left,sy,9.f,3.2f};
+        SDL_FRect shallowR{cx+half-9.f,sy,9.f,3.2f};
+        SDL_SetRenderDrawColor(r,72,150,163,255);
+        SDL_RenderFillRect(r,&shallowL);
+        SDL_RenderFillRect(r,&shallowR);
+    }
+    // The highlights travel south (positive world Y). Integer wrap prevents
+    // floating shimmer when the camera moves, and only visible water is drawn.
+    const float phase=std::fmod(std::max(0.f,w.time)*27.f,43.f);
+    const int bandStart=int(std::floor(camY/43.f))-2;
+    const int bandEnd=int(std::ceil((camY+HEIGHT)/43.f))+2;
+    for(int band=bandStart;band<=bandEnd;band++){
+        const float wy=float(band)*43.f+phase;
+        if(wy<camY-20.f || wy>camY+HEIGHT+20.f)continue;
+        const uint32_t h=sandboxNoise(band,17,w.sandboxSeed^0x72697665U);
+        const float cx=sandboxRiverCenter(wy);
+        const float half=sandboxRiverHalfWidth(wy);
+        const float x=cx+(float(int(h%101U)-50)/100.f)*(half*1.45f);
+        if(!sandboxRiverNear(x,wy,-11.f))continue;
+        const float sx=x-camX,sy=wy-camY;
+        const float len=8.f+float((h>>8)%14U);
+        SDL_SetRenderDrawColor(r,150,206,210,215);
+        SDL_RenderLine(r,sx-len*.5f,sy,sx+len*.5f,sy-2.f);
+        if((h&3U)==0U){
+            SDL_SetRenderDrawColor(r,209,230,220,190);
+            SDL_RenderLine(r,sx-len*.30f,sy+4.f,sx+len*.15f,sy+3.f);
+        }
+    }
+    SDL_SetRenderDrawColor(r,255,255,255,255);
+}
+
 // Deterministic procedural oak placement for streamed sandbox terrain.
 bool sandboxTreePosition(World& w,int cellX,int cellY,Vec2& base){
     const uint32_t h=sandboxNoise(cellX,cellY,w.sandboxSeed^0x71EEA11U);
@@ -140,6 +209,7 @@ bool sandboxTreePosition(World& w,int cellX,int cellY,Vec2& base){
     const int ty=cellY*7+1+int((h>>16)%5U);
     if(sandboxTileAt(w,tx,ty)!=0)return false;
     base={float(tx*SANDBOX_TILE+SANDBOX_TILE/2),float(ty*SANDBOX_TILE+SANDBOX_TILE/2)};
+    if(sandboxRiverNear(base.x,base.y-60.f,90.f))return false;
     return true;
 }
 uint64_t sandboxTreeKey(int cellX,int cellY){
@@ -661,6 +731,7 @@ void drawSandboxHighGrass(SDL_Renderer* r,World& w,const ArtAssets& art,bool for
         if(h%100U>=17U || sandboxTileAt(w,tx,ty)!=0)continue;
         const float baseX=float(tx*SANDBOX_TILE+7+int((h>>9)%19U));
         const float baseY=float(ty*SANDBOX_TILE+13+int((h>>17)%15U));
+        if(sandboxRiverNear(baseX,baseY-45.f,67.f))continue;
         if((baseY>w.hero.pos.y)!=foreground)continue;
         // Tall, broad cover instead of thin decorative meadow blades.
         const float height=100.f+float((h>>23)%33U);
@@ -693,6 +764,7 @@ void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art){
         const float drawW=drawH*(sourceW/sourceH);
         const float worldX=float(tx*SANDBOX_TILE+5+int((h>>20)%22U));
         const float worldY=float(ty*SANDBOX_TILE+7+int((h>>25)%18U));
+        if(sandboxRiverNear(worldX,worldY-13.f,22.f))continue;
         if(sandboxGrassOverlapsTree(const_cast<World&>(w),
                                       worldX-drawW*.5f,worldY-drawH,drawW,drawH))
             continue;
