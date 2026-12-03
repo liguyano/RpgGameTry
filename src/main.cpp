@@ -284,6 +284,7 @@ int main(int argc,char** argv){
         }else if(world.scene==Scene::SANDBOX){
             drawSandbox(renderer,world,art);
             drawSandboxTrees(renderer,world,art,false);
+            drawSandboxHighGrass(renderer,world,art,false);
         }else if(world.scene==Scene::VILLAGE){
             if(world.largeVillage && art.village){
                 const Vec2 camera=village::camera(world.hero.pos);
@@ -410,6 +411,8 @@ int main(int argc,char** argv){
         if(world.hero.bowCharging)
             drawBowCharge(renderer,art,heroScreen,world.hero.facing,
                           world.hero.bowChargeTimer);
+        if(world.scene==Scene::SANDBOX)
+            drawSandboxHighGrass(renderer,world,art,true);
         if(world.scene==Scene::SHOP)
             drawShopFurniture(renderer,art,world.hero.pos.y,true);
         if(world.scene==Scene::VILLAGE && world.largeVillage){
