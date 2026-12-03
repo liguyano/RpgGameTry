@@ -1493,7 +1493,7 @@ void drawBowCharge(SDL_Renderer* r,const ArtAssets& art,
     float width=0.f,height=0.f;
     if(!SDL_GetTextureSize(art.bowAtlas,&width,&height) || width<4.f || height<2.f)return;
     const float cellW=width/4.f,cellH=height/2.f;
-    const int frame=std::clamp(int((charge/.55f)*4.f),0,3);
+    const int frame=std::clamp(int((charge/BOW_FULL_CHARGE_TIME)*4.f),0,3);
     const SDL_FRect src{float(frame)*cellW,0.f,cellW,cellH};
     const float angle=std::atan2(facing.y,facing.x)*180.f/combat::PI;
     const Vec2 center{hero.x+facing.x*27.f,hero.y-25.f+facing.y*27.f};
