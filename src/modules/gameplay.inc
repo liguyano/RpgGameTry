@@ -247,7 +247,11 @@ void updateArrows(World& w,float dt){
         for(int step=0;step<steps && !remove;step++){
             const Vec2 next{it->pos.x+it->velocity.x*stepDt,
                             it->pos.y+it->velocity.y*stepDt};
-            if(arrowBlockedByWorld(w,next)){
+            // Arrows also collide with a cliff edge, unless they travel
+            // along the same accessible slope as the player.
+            if((w.scene==Scene::SANDBOX &&
+                sandboxHillBlocked(it->pos,next,2.5f)) ||
+               arrowBlockedByWorld(w,next)){
                 bool inDoor=false;
                 if(arrowWoodImpact(w,next,inDoor)){
                     // Stop at the impact point, facing in the arrival direction.
