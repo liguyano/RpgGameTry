@@ -18,16 +18,18 @@
 
 int main() {
     using namespace game;
-    // Daylight and night are continuous (including the cycle seam).
+    // 12-minute day, 24-minute night; smooth transition, seamless repeat.
+    assert(day_night::CYCLE_SECONDS==2160.f);
     assert(day_night::darkness(0.f)==0.f);
-    assert(day_night::darkness(25.f)==0.f);
-    assert(day_night::darkness(50.f)==1.f);
-    assert(day_night::darkness(90.f)==1.f);
-    assert(day_night::darkness(120.f)==0.f);
-    assert(day_night::darkness(37.5f)>.45f);
-    assert(day_night::darkness(37.5f)<.55f);
-    assert(day_night::darkness(105.f)>.45f);
-    assert(day_night::darkness(105.f)<.55f);
+    assert(day_night::darkness(660.f)==0.f);
+    assert(day_night::darkness(720.f)==1.f);
+    assert(day_night::darkness(2100.f)==1.f);
+    assert(day_night::darkness(2160.f)==0.f);
+    assert(day_night::darkness(690.f)>.45f);
+    assert(day_night::darkness(690.f)<.55f);
+    assert(day_night::darkness(2130.f)>.45f);
+    assert(day_night::darkness(2130.f)<.55f);
+    assert(day_night::darkness(2160.f+30.f)==0.f);
         // Shared polymorphic actor interface: villagers and monsters can be
     // handled through Actor while preserving their own movement/AI state.
     rpg::VillagerActor citizen;
