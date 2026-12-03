@@ -540,11 +540,11 @@ int GameApplication::run(int argc,char** argv){
         else if(world.shopMenu)drawShopMenu(renderer,world,art);
         else if(world.dialogue.empty())drawQuickbar(renderer,world,art);
         if((world.scene==Scene::SANDBOX || world.scene==Scene::VILLAGE) &&
-           world.quickSlots[size_t(world.quickSelected)]==2){
+           world.quickSlots[size_t(world.quickSelected)]==2)
             drawAxeChargeHud(renderer,world);
-            if(world.sandboxActionMessageTimer>0.f)
-                fillText(renderer,world.sandboxActionMessage,350,466,2,246,224,174);
-        }
+        // Construction feedback is visible even when the axe is not selected.
+        if(world.scene==Scene::SANDBOX && world.sandboxActionMessageTimer>0.f)
+            fillText(renderer,world.sandboxActionMessage,290,466,2,246,224,174);
         SDL_RenderPresent(renderer);
         if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS))SDL_Delay(16);
     }
