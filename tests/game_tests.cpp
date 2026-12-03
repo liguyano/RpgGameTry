@@ -1,4 +1,5 @@
 #include "game_logic.h"
+#include "actors.h"
 #include "village_map.h"
 #include "shop_map.h"
 #include "equipment.h"
@@ -13,6 +14,23 @@
 
 int main() {
     using namespace game;
+    // Shared polymorphic actor interface: villagers and monsters can be
+    // handled through Actor while preserving their own movement/AI state.
+    rpg::VillagerActor citizen;
+    citizen.position={12.f,34.f};
+    const rpg::Actor& villagerActor=citizen;
+    assert(villagerActor.kind()==rpg::ActorKind::Villager);
+    assert(villagerActor.location().x==12.f);
+
+    rpg::SlimeActor slime;
+    rpg::MonsterActor& monster=slime;
+    const rpg::Actor& monsterActor=slime;
+    assert(monsterActor.kind()==rpg::ActorKind::Monster);
+    assert(monster.alive() && monster.hp==45);
+    assert(monster.takeDamage(7) && monster.hp==38);
+    assert(slime.lastDamage==7 && slime.hurtFlash>0.f);
+    assert(monster.takeDamage(100) && !monster.alive());
+    assert(!monster.takeDamage(1));
     assert(distanceSquared({0,0},{3,4}) == 25);
     assert(withinRange({0,0},{3,4},5));
     assert(!withinRange({0,0},{3,4},4));
