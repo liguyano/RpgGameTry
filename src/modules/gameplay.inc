@@ -196,10 +196,47 @@ bool arrowBlockedByWorld(World& w,Vec2 p){
     }
     return true;
 }
+// Only tree trunks and closed wooden gate panels keep arrows embedded.
+// Stone walls, houses, the fountain and river still destroy them on impact.
+bool arrowWoodImpact(World& w,Vec2 p,bool& isDoor){
+    isDoor=false;
+    if(w.scene!=Scene::SANDBOX)return false;
+    constexpr float arrowRadius=2.5f;
+    if(sandboxTreeBlocked(w,p,arrowRadius))return true;
+    if(sandboxVillageContains(p)){
+        const Vec2 local=sandboxVillageLocal(p);
+        const auto& obstacles=village::obstacles();
+        // Village trees are the last six entries of the shared prop map.
+        for(size_t i=6;i<obstacles.size();++i)
+            if(village::inPolygon(local,obstacles[i],arrowRadius))return true;
+    }
+    if(!sandboxHorizontalGateOpen(w) &&
+       std::abs(p.x-GATE_X)<H_GATE_WIDTH*.5f &&
+       std::abs(p.y-WALL_TOP)<12.f){
+        isDoor=true;return true;
+    }
+    if(!sandboxVerticalGateOpen(w) &&
+       std::abs(p.y-GATE_Y)<V_GATE_HEIGHT*.5f &&
+       std::abs(p.x-WALL_RIGHT)<12.f){
+        isDoor=true;return true;
+    }
+    return false;
+}
 void updateArrows(World& w,float dt){
     for(auto it=w.arrows.begin();it!=w.arrows.end();){
         it->life-=dt;
         bool remove=it->life<=0.f;
+        if(it->embedded){
+            // A door swings open / disappears: attached arrows are removed
+            // instead of hovering in an empty doorway.
+            if(it->embeddedInDoor && w.scene==Scene::SANDBOX &&
+               ((std::abs(it->pos.y-WALL_TOP)<12.f && sandboxHorizontalGateOpen(w)) ||
+                (std::abs(it->pos.x-WALL_RIGHT)<12.f && sandboxVerticalGateOpen(w))))
+                remove=true;
+            if(remove)it=w.arrows.erase(it);
+            else ++it;
+            continue;
+        }
         bool hitEnemy=false;
         // Sub-step the projectile path so a fast arrow cannot tunnel through
         // thin walls, furniture, rocks, or an enemy between rendered frames.
@@ -211,7 +248,20 @@ void updateArrows(World& w,float dt){
             const Vec2 next{it->pos.x+it->velocity.x*stepDt,
                             it->pos.y+it->velocity.y*stepDt};
             if(arrowBlockedByWorld(w,next)){
-                remove=true;
+                bool inDoor=false;
+                if(arrowWoodImpact(w,next,inDoor)){
+                    // Stop at the impact point, facing in the arrival direction.
+                    // Retain the sprite for 2.8s, fading over the final 1.2s.
+                    const float speed=std::sqrt(it->velocity.x*it->velocity.x+
+                                                it->velocity.y*it->velocity.y);
+                    const float ux=speed>0.f?it->velocity.x/speed:0.f;
+                    const float uy=speed>0.f?it->velocity.y/speed:0.f;
+                    it->pos={next.x-ux*4.f,next.y-uy*4.f};
+                    it->velocity={0.f,0.f};
+                    it->embedded=true;
+                    it->embeddedInDoor=inDoor;
+                    it->life=2.8f;
+                }else remove=true;
                 break;
             }
             it->pos=next;
