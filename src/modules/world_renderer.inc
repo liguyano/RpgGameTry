@@ -1697,17 +1697,58 @@ void drawFootstepParticles(SDL_Renderer* renderer,
 // an edge instead of overlapping their wooden faces.  The taller 55px
 // image is drawn back-to-front; the next row naturally covers the lower
 // portion of the preceding row, including the sloped top/front seam.
+// Three-view wall.png: left = wooden top, middle = front, right = side.
+// Build a small 2.5D cuboid from individually textured quads instead of
+// stretching/cropping a premade cube. Each top uses exactly one 32px cell.
+// Adjacent tiles share top edges; hidden faces are never drawn.
 void drawWoodWallSprite(SDL_Renderer* r,SDL_Texture* texture,
-                        Vec2 world,Vec2 camera){
+                        Vec2 world,Vec2 camera,
+                        bool coveredFront=false,bool coveredRight=false){
     if(!texture)return;
-    float tw=0.f,th=0.f;
-    if(!SDL_GetTextureSize(texture,&tw,&th)||tw<=0.f||th<=0.f)return;
-    // The new sprite's opaque width is centered in the PNG with large
-    // transparent padding.  Keep a fixed crop for every adjacent cell.
-    const SDL_FRect src{tw*.188f,th*.169f,tw*.525f,th*.665f};
-    const SDL_FRect dst{world.x-camera.x-16.f,
-                        world.y-camera.y-55.f,32.f,55.f};
-    SDL_RenderTexture(r,texture,&src,&dst);
+    constexpr float tile=32.f,wallHeight=23.f,sideWidth=7.f;
+    // The atlas has three equally sized square illustrations, surrounded
+    // by transparent padding. These UVs isolate the visible artwork.
+    struct UV {float u0,u1;};
+    constexpr UV faceUV[3]={{.087f,.315f},{.416f,.644f},{.747f,.974f}};
+    constexpr float vTop=.176f,vBottom=.855f;
+    // Anchor the front edge of the top tile to the footprint's rear/forward
+    // projection. A slight shear gives the roof its three-quarter view.
+    const float x=world.x-camera.x-16.f;
+    const float y=world.y-camera.y-tile-wallHeight;
+    auto face=[&](const std::array<SDL_FPoint,4>& pts,
+                  int which,float shade){
+        const UV uv=faceUV[which];
+        const SDL_FColor tint{shade,shade,shade,1.f};
+        SDL_Vertex v[4]{};
+        for(int i=0;i<4;++i){
+            v[i].position=pts[size_t(i)];
+            v[i].color=tint;
+        }
+        v[0].tex_coord={uv.u0,vTop};
+        v[1].tex_coord={uv.u1,vTop};
+        v[2].tex_coord={uv.u1,vBottom};
+        v[3].tex_coord={uv.u0,vBottom};
+        constexpr int indices[6]={0,1,2,0,2,3};
+        SDL_RenderGeometry(r,texture,v,4,indices,6);
+    };
+    // The right-side wall is a narrow slanted face projecting outside the
+    // cell. It disappears completely when the right neighbor is occupied.
+    if(!coveredRight){
+        face({{{x+tile,y},{x+tile+sideWidth,y-5.f},
+               {x+tile+sideWidth,y+tile+wallHeight-5.f},
+               {x+tile,y+tile+wallHeight}}},2,.72f);
+    }
+    // Top: the back edge skews left four pixels; adjacent top quads still
+    // align along the 32px tiling grid and maintain their material.
+    face({{{x-4.f,y},{x+tile-4.f,y},
+           {x+tile,y+tile},{x,y+tile}}},0,1.f);
+    // Front: only an exposed south-facing boundary has a visible facade.
+    // The next block to the south covers this face with its own roof.
+    if(!coveredFront){
+        face({{{x,y+tile},{x+tile,y+tile},
+               {x+tile,y+tile+wallHeight},
+               {x,y+tile+wallHeight}}},1,.87f);
+    }
 }
 void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
                         const ArtAssets& art,bool foreground){
@@ -1732,8 +1773,10 @@ void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
                                              a.second<b.second;
               });
     for(const auto& [cx,cy]:visible){
+        const bool coveredFront=w.builtWoodWalls.count(woodWallKey(cx,cy+1))!=0;
+        const bool coveredRight=w.builtWoodWalls.count(woodWallKey(cx+1,cy))!=0;
         const Vec2 base{float(cx*32+16),float(cy*32+32)};
-        drawWoodWallSprite(r,art.woodWall,base,camera);
+        drawWoodWallSprite(r,art.woodWall,base,camera,coveredFront,coveredRight);
     }
 }
 void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
@@ -1746,7 +1789,9 @@ void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
     const Vec2 base{float(cellX*32+16),float(cellY*32+32)};
     SDL_SetTextureColorMod(art.woodWall,allowed?153:255,allowed?255:99,allowed?159:99);
     SDL_SetTextureAlphaMod(art.woodWall,185);
-    drawWoodWallSprite(r,art.woodWall,base,camera);
+    const bool coveredFront=w.builtWoodWalls.count(woodWallKey(cellX,cellY+1))!=0;
+    const bool coveredRight=w.builtWoodWalls.count(woodWallKey(cellX+1,cellY))!=0;
+    drawWoodWallSprite(r,art.woodWall,base,camera,coveredFront,coveredRight);
     SDL_SetTextureColorMod(art.woodWall,255,255,255);
     SDL_SetTextureAlphaMod(art.woodWall,255);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
