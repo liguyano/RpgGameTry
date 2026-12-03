@@ -496,6 +496,7 @@ void update(World& w,const bool* keys,float dt){
                 return sandboxTreeBlocked(w,next,11.f) ||
                        riverBlocked(next) ||
                        sandboxWallBlocked(w,next,11.f) ||
+                       sandboxHillBlocked(w.hero.pos,next,11.f) ||
                        visibleVillageObstacle(next);
             };
             Vec2 next{w.hero.pos.x+dir.x*PLAYER_SPEED*dt,w.hero.pos.y};
