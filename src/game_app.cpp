@@ -501,7 +501,7 @@ int GameApplication::run(int argc,char** argv){
         if(world.story<9)drawInteractPrompt(renderer,world);
         else drawHud(renderer,world);
         drawStoryNotice(renderer,storyNotice,world.noticeAge);
-        drawHealthBar(renderer,world);
+        drawHealthBar(renderer,world,art);
         drawOverlay(renderer,world);
         drawDialogue(renderer,world,art,fonts);
         if(world.inventoryOpen)drawInventory(renderer,world,art);
