@@ -6,6 +6,7 @@
 #include "hero_animation.h"
 #include "combat.h"
 #include "enemy_tactics.h"
+#include "sandbox_steering.h"
 #include "east_battle_map.h"
 #include "footstep_particles.h"
 #include <cassert>
@@ -31,6 +32,22 @@ int main() {
     assert(slime.lastDamage==7 && slime.hurtFlash>0.f);
     assert(monster.takeDamage(100) && !monster.alive());
     assert(!monster.takeDamage(1));
+    // Individual approach slots and separation must prevent a single-file mob.
+    std::vector<rpg::SlimeActor> pack(4);
+    pack[0].pos={-75.f,-40.f};
+    pack[1].pos={-80.f,-42.f};
+    pack[2].pos={80.f,40.f};
+    pack[3].pos={90.f,55.f};
+    const Vec2 slotA=sandbox_ai::approachSlot({0.f,0.f},0,4,45.f);
+    const Vec2 slotB=sandbox_ai::approachSlot({0.f,0.f},1,4,45.f);
+    assert(distanceSquared(slotA,slotB)>30.f*30.f);
+    const Vec2 avoid=sandbox_ai::separation(pack,0,40.f);
+    assert(sandbox_ai::length(avoid)>.001f);
+    const Vec2 steerA=sandbox_ai::heading(pack,0,{0.f,0.f},45.f,40.f,25.f);
+    const Vec2 steerB=sandbox_ai::heading(pack,1,{0.f,0.f},45.f,40.f,25.f);
+    assert(sandbox_ai::length(steerA)>.8f);
+    assert(distanceSquared(steerA,steerB)>.001f);
+
     rpg::ZombieActor zombie;
     const rpg::MonsterActor& zombieAsMonster=zombie;
     assert(zombieAsMonster.kind()==rpg::ActorKind::Monster);
