@@ -411,8 +411,10 @@ int main(int argc,char** argv){
         if(world.hero.bowCharging)
             drawBowCharge(renderer,art,heroScreen,world.hero.facing,
                           world.hero.bowChargeTimer);
-        if(world.scene==Scene::SANDBOX)
+        if(world.scene==Scene::SANDBOX){
             drawSandboxHighGrass(renderer,world,art,true);
+            drawSandboxTrees(renderer,world,art,true);
+        }
         if(world.scene==Scene::SHOP)
             drawShopFurniture(renderer,art,world.hero.pos.y,true);
         if(world.scene==Scene::VILLAGE && world.largeVillage){
