@@ -33,4 +33,10 @@ bool SlimeActor::takeDamage(int amount) noexcept {
     return true;
 }
 
+ZombieActor::ZombieActor() noexcept { hp=65; }
+bool ZombieActor::takeDamage(int amount) noexcept {
+    if(!MonsterActor::takeDamage(amount))return false;
+    lastDamage=amount;hurtFlash=.24f;damageFloat=.65f;stagger=.22f;
+    return true;
+}
 } // namespace rpg
