@@ -133,6 +133,14 @@ int GameApplication::run(int argc,char** argv){
                 if(world.inventoryOpen)world.inventoryMouseHeld=true;
                 if(world.shopMenu)handleShopClick(world,ev.button.x,ev.button.y);
                 else if(world.inventoryOpen)clickInventory(world,ev.button.x,ev.button.y);
+                else if(!world.dialogue.empty()){
+                    // Left-click advances dialogue just like E/Space/right-click.
+                    // Reveal the current line first, then advance on next click.
+                    // Consume the click so it never selects a slot or attacks.
+                    if(size_t(world.dialogueAge*34.f)<world.dialogue.size())
+                        world.dialogueAge=float(world.dialogue.size())/34.f+1.f;
+                    else interact(world);
+                }
                 else if(!world.inventoryOpen && !world.shopMenu &&
                         ev.button.x>=281.f && ev.button.x<681.f &&
                         ev.button.y>=541.f && ev.button.y<592.f){
