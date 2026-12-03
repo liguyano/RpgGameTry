@@ -874,6 +874,15 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.wood=loadArt(renderer,"wood.png");
     result.slimeAtlas=loadArt(renderer,"slam.png");
     result.zombieAtlas=loadArt(renderer,"zombi.png");
+    result.zombieShooterAtlas=loadArt(renderer,"zombishooter.png");
+    if(result.zombieShooterAtlas){
+        SDL_SetTextureBlendMode(result.zombieShooterAtlas,SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(result.zombieShooterAtlas,SDL_SCALEMODE_NEAREST);
+        float sheetW=0.f,sheetH=0.f;
+        SDL_GetTextureSize(result.zombieShooterAtlas,&sheetW,&sheetH);
+        std::cerr<<"Ranged zombie atlas: "<<int(sheetW)<<"x"<<int(sheetH)
+                 <<" (4 columns by 8 rows)\n";
+    }else std::cerr<<"zombishooter.png missing; ranged zombie art disabled\n";
     if(result.zombieAtlas){
         SDL_SetTextureBlendMode(result.zombieAtlas,SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(result.zombieAtlas,SDL_SCALEMODE_NEAREST);
@@ -954,6 +963,7 @@ void destroyArtAssets(ArtAssets& art){
     if(art.sandboxDoor)SDL_DestroyTexture(art.sandboxDoor);
     if(art.slimeAtlas)SDL_DestroyTexture(art.slimeAtlas);
     if(art.zombieAtlas)SDL_DestroyTexture(art.zombieAtlas);
+    if(art.zombieShooterAtlas)SDL_DestroyTexture(art.zombieShooterAtlas);
     for(SDL_Texture* t:{art.home,art.village,art.outskirts,art.oakTree,
                        art.oakTreeShake,art.axeSwing,art.wood,art.hero,art.father,art.mother,art.lily})
         if(t)SDL_DestroyTexture(t);
