@@ -1737,87 +1737,126 @@ void drawWoodWallSprite(SDL_Renderer* r,SDL_Texture* texture,
         {x,y+tile},{x+tile,y+tile},
         {x+tile,y+tile+height},{x,y+tile+height},1,.87f);
 }
-void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
-                        const ArtAssets& art,bool foreground){
-    if(w.scene!=Scene::SANDBOX || !art.woodWall ||
-       w.builtWoodWalls.empty())return;
+// Cached exposed-surface mesh for wooden structures. A build cell is still
+// solid and independently placeable, but adjoining cells are tessellated into
+// one continuous surface: internal front/right faces are never generated.
+// Every 32px segment receives its own atlas UV span, so wooden planks repeat
+// at original scale instead of stretching across a four-cell roof.
+struct WoodWallRowMesh {
+    int cy=0;
+    std::vector<SDL_Vertex> vertices; // world coordinates, camera-independent
+    std::vector<int> indices;
+};
+struct WoodWallSurfaceCache {
+    std::unordered_set<uint64_t> snapshot;
+    std::vector<WoodWallRowMesh> rows;
+};
+void appendWoodWallQuad(WoodWallRowMesh& mesh,
+                        SDL_FPoint tl,SDL_FPoint tr,
+                        SDL_FPoint br,SDL_FPoint bl,int material,float shade){
+    struct UV { float u0,u1; };
+    constexpr UV faces[3]={{.087f,.315f},{.416f,.644f},{.747f,.974f}};
+    constexpr float v0=.176f,v1=.855f;
+    const UV uv=faces[std::clamp(material,0,2)];
+    const SDL_FColor color{shade,shade,shade,1.f};
+    const int first=int(mesh.vertices.size());
+    const SDL_FPoint positions[4]={tl,tr,br,bl};
+    const SDL_FPoint texCoords[4]={{uv.u0,v0},{uv.u1,v0},
+                                   {uv.u1,v1},{uv.u0,v1}};
+    for(int i=0;i<4;++i){
+        SDL_Vertex vertex{};
+        vertex.position=positions[i];
+        vertex.tex_coord=texCoords[i];
+        vertex.color=color;
+        mesh.vertices.push_back(vertex);
+    }
+    for(int idx : {0,1,2,0,2,3})mesh.indices.push_back(first+idx);
+}
+void rebuildWoodWallSurfaces(WoodWallSurfaceCache& cache,const World& w){
     constexpr float tile=32.f,height=23.f,side=7.f;
-    const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
-    // Group cells into horizontal runs per row. A run is one continuous
-    // upper surface, while front and side runs follow only exposed edges.
-    // The same logic works for L, T, cross and arbitrary building shapes.
+    cache.snapshot=w.builtWoodWalls;
+    cache.rows.clear();
     std::vector<std::pair<int,int>> cells;
     cells.reserve(w.builtWoodWalls.size());
     for(uint64_t key:w.builtWoodWalls){
         const int cx=int(int32_t(uint32_t(key>>32)));
         const int cy=int(int32_t(uint32_t(key)));
-        const float px=float(cx)*tile-camera.x;
-        const float py=float(cy)*tile-camera.y;
-        if(px<-tile*3 || px>WIDTH+tile*3 ||
-           py<-tile*4 || py>HEIGHT+tile*4)continue;
-        const float feetY=float(cy)*tile+tile;
-        if((feetY>w.hero.pos.y)!=foreground)continue;
         cells.emplace_back(cx,cy);
     }
-    std::sort(cells.begin(),cells.end(),
-              [](const auto& a,const auto& b){
-                  return a.second==b.second?a.first<b.first:
-                                             a.second<b.second;
-              });
-    const auto exists=[&](int cx,int cy){
-        return w.builtWoodWalls.count(woodWallKey(cx,cy))!=0;
+    std::sort(cells.begin(),cells.end(),[](const auto& a,const auto& b){
+        return a.second==b.second?a.first<b.first:a.second<b.second;
+    });
+    const auto occupied=[&](int x,int y){
+        return w.builtWoodWalls.count(woodWallKey(x,y))!=0;
     };
-    // Draw from north to south, merging faces in each scanline. Unexposed
-    // internal faces never enter the mesh, rather than being clipped later.
+    // Generate in back-to-front order, grouped by row. A row only contains
+    // exposed faces, including the side faces of L / T shaped structures.
     for(size_t i=0;i<cells.size();){
         const int cy=cells[i].second;
-        const float y=float(cy)*tile-camera.y-height;
-        size_t j=i;
-        while(j<cells.size() && cells[j].second==cy)++j;
-        // Top: one mesh quad per maximal horizontally connected run.
-        for(size_t k=i;k<j;){
-            const int first=cells[k].first;
-            int last=first;
-            size_t next=k+1;
-            while(next<j && cells[next].first==last+1){
-                last=cells[next].first;++next;
-            }
-            const float x=float(first)*tile-camera.x;
-            const float right=float(last+1)*tile-camera.x;
-            // Side is at the exterior RIGHT perimeter. Draw it before
-            // the top/front so neighboring top material hides its inner edge.
-            for(size_t sideIndex=k;sideIndex<next;++sideIndex){
-                const int cx=cells[sideIndex].first;
-                if(exists(cx+1,cy))continue;
-                const float sx=float(cx+1)*tile-camera.x;
-                woodWallFace(r,art.woodWall,
-                    {sx,y},{sx+side,y-5.f},
-                    {sx+side,y+tile+height-5.f},
-                    {sx,y+tile+height},2,.72f);
-            }
-            woodWallFace(r,art.woodWall,
-                {x,y},{right,y},{right,y+tile},{x,y+tile},0,1.f);
-            k=next;
+        size_t end=i+1;
+        while(end<cells.size()&&cells[end].second==cy)++end;
+        WoodWallRowMesh mesh;
+        mesh.cy=cy;
+        mesh.vertices.reserve((end-i)*12);
+        mesh.indices.reserve((end-i)*18);
+        const float topY=float(cy)*tile-height;
+        // Perimeter side faces first, top faces second and south/front faces
+        // last. Each face uses its own UVs; contiguous surfaces no longer
+        // have borders from separately painted cube sprites.
+        for(size_t k=i;k<end;++k){
+            const int cx=cells[k].first;
+            if(occupied(cx+1,cy))continue;
+            const float x=float(cx+1)*tile;
+            appendWoodWallQuad(mesh,{x,topY},{x+side,topY-5.f},
+                {x+side,topY+tile+height-5.f},
+                {x,topY+tile+height},2,.72f);
         }
-        // South perimeter: merge all adjacent exposed front faces into a
-        // single continuous board. No face appears between stacked tiles.
-        for(size_t k=i;k<j;){
-            const int first=cells[k].first;
-            if(exists(first,cy+1)){++k;continue;}
-            int last=first;
-            size_t next=k+1;
-            while(next<j && cells[next].first==last+1 &&
-                  !exists(cells[next].first,cy+1)){
-                last=cells[next].first;++next;
-            }
-            const float x=float(first)*tile-camera.x;
-            const float right=float(last+1)*tile-camera.x;
-            woodWallFace(r,art.woodWall,
-                {x,y+tile},{right,y+tile},
-                {right,y+tile+height},{x,y+tile+height},1,.87f);
-            k=next;
+        // Merge the visible top *geometry* by row, but subdivide its texture
+        // into 32px UV segments. This is the SDL3-compatible equivalent of
+        // repeated texture coordinates without relying on texture wrapping.
+        for(size_t k=i;k<end;++k){
+            const float x=float(cells[k].first)*tile;
+            appendWoodWallQuad(mesh,{x,topY},{x+tile,topY},
+                {x+tile,topY+tile},{x,topY+tile},0,1.f);
         }
-        i=j;
+        for(size_t k=i;k<end;++k){
+            const int cx=cells[k].first;
+            if(occupied(cx,cy+1))continue;
+            const float x=float(cx)*tile;
+            appendWoodWallQuad(mesh,{x,topY+tile},{x+tile,topY+tile},
+                {x+tile,topY+tile+height},
+                {x,topY+tile+height},1,.87f);
+        }
+        cache.rows.push_back(std::move(mesh));
+        i=end;
+    }
+}
+void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
+                        const ArtAssets& art,bool foreground){
+    if(w.scene!=Scene::SANDBOX || !art.woodWall)return;
+    // Cache is rebuilt ONLY after a placement, removal or world reset.
+    // Check actual cell set (not only its size), so a reset with the same
+    // number of blocks cannot display old geometry.
+    static WoodWallSurfaceCache cache;
+    if(cache.snapshot!=w.builtWoodWalls)
+        rebuildWoodWallSurfaces(cache,w);
+    if(cache.rows.empty())return;
+    const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
+    std::vector<SDL_Vertex> screenVertices;
+    for(const auto& row:cache.rows){
+        const float feetY=float(row.cy+1)*32.f;
+        if((feetY>w.hero.pos.y)!=foreground)continue;
+        // Skip rows outside the screen. Horizontal clipping is handled by
+        // SDL_RenderGeometry, while meshes remain reusable in world space.
+        if(feetY-camera.y<-90.f || feetY-camera.y>HEIGHT+90.f)continue;
+        screenVertices=row.vertices;
+        for(auto& vertex:screenVertices){
+            vertex.position.x-=camera.x;
+            vertex.position.y-=camera.y;
+        }
+        SDL_RenderGeometry(r,art.woodWall,screenVertices.data(),
+                           int(screenVertices.size()),
+                           row.indices.data(),int(row.indices.size()));
     }
 }
 void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
