@@ -267,7 +267,7 @@ bool drawAnimatedHero(SDL_Renderer* r,const ArtAssets& art,
     SDL_GetTextureSize(texture,&sourceW,&sourceH);
     const bool gridAtlas=std::abs(sourceW-hero_anim::GRID_CELL)<.5f &&
                          std::abs(sourceH-hero_anim::GRID_CELL)<.5f;
-    const float scale=gridAtlas?1.f:hero_anim::visualScale(direction);
+    const float scale=(gridAtlas?1.f:hero_anim::visualScale(direction))*.89f;
     const float bottom=position.y+14.f;
     const float w=width*scale,h=height*scale;
     const SDL_FRect dst{position.x-w*.5f,bottom-h,w,h};
