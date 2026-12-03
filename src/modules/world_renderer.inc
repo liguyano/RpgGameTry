@@ -279,8 +279,8 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     // Tightly crop the independent wall sprites to remove the transparent
     // border responsible for the visible gap at every repeat.
     const SDL_FRect post{474.f*sx,545.f*sy,148.f*sx,282.f*sy};
-    const SDL_FRect horizontal{733.f*sx,584.f*sy,285.f*sx,190.f*sy};
-    const SDL_FRect vertical{1140.f*sx,538.f*sy,114.f*sx,271.f*sy};
+    const SDL_FRect horizontal{755.f*sx,592.f*sy,243.f*sx,180.f*sy};
+    const SDL_FRect vertical{1149.f*sx,540.f*sy,97.f*sx,267.f*sy};
     const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
     constexpr float postW=43.f,postH=75.f;
     constexpr float horizontalH=52.f,verticalW=34.f;
@@ -295,7 +295,7 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     // Only the source of the last segment is cropped to fit exactly.
     auto horizontalTiles=[&](float left,float right,float top){
         const float naturalWidth=horizontal.w/horizontal.h*horizontalH;
-        constexpr float overlap=2.f;
+        constexpr float overlap=10.f;
         const float advance=naturalWidth-overlap;
         for(float x=left;x<right-.01f;x+=advance){
             const float length=std::min(naturalWidth,right-x);
@@ -306,7 +306,7 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     };
     auto verticalTiles=[&](float x,float top,float bottom){
         const float naturalHeight=vertical.h/vertical.w*verticalW;
-        constexpr float overlap=2.f;
+        constexpr float overlap=5.f;
         const float advance=naturalHeight-overlap;
         for(float y=top;y<bottom-.01f;y+=advance){
             const float length=std::min(naturalHeight,bottom-y);
@@ -325,19 +325,12 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     }
     for(float y : {WALL_TOP,WALL_BOTTOM}){
         if((y>w.hero.pos.y)!=foreground)continue;
-        // Full stone pillars first; masonry crosses their middle, but not caps.
+        // Connect masonry behind the corner posts, not over their stone bodies.
+        horizontalTiles(WALL_LEFT-postW*.30f,
+                        WALL_RIGHT+postW*.30f,y-horizontalH);
+        // Full posts drawn last, including their bases and caps.
         draw(post,WALL_LEFT-postW*.5f,y-postH,postW,postH);
         draw(post,WALL_RIGHT-postW*.5f,y-postH,postW,postH);
-        // Extend 12px into both pillars rather than stopping at their inner edge.
-        // The wall begins below the pillar caps and hides the body-side join.
-        horizontalTiles(WALL_LEFT-12.f,WALL_RIGHT+12.f,y-horizontalH);
-        // Repaint only the very top cap of each pillar above the masonry.
-        // This preserves the characteristic stone top instead of covering it.
-        SDL_FRect capSrc=post;
-        constexpr float capHeight=20.f;
-        capSrc.h*=capHeight/postH;
-        draw(capSrc,WALL_LEFT-postW*.5f,y-postH,postW,capHeight);
-        draw(capSrc,WALL_RIGHT-postW*.5f,y-postH,postW,capHeight);
     }
 }
 // Deterministic procedural oak placement for streamed sandbox terrain.
