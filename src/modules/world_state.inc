@@ -228,7 +228,6 @@ struct World {
     std::vector<ArrowProjectile> enemyArrows;
     bool won=false, lost=false;
     float time=0;
-    float firstOutdoorTime=-1.f; // starts sunset on first cottage exit
     float spawnTimer=0;
     int wave=0;
 };
