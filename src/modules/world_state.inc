@@ -169,8 +169,8 @@ struct World {
     std::unordered_map<ChunkCoord,SandboxChunk,ChunkCoordHash> sandboxChunks;
     std::unordered_map<uint64_t,SandboxTreeState> sandboxTreeStates;
     std::vector<WoodDrop> woodDrops;
-    // Entity ownership: the slime now encapsulates its combat/animation state.
-    rpg::SlimeActor slime;
+    // Each slime owns independent health, bounce phase, AI and attack timers.
+    std::vector<rpg::SlimeActor> slimes;
     Vec2 sandboxCamera{};
     bool returnToIntegratedVillage=false;
     float horizontalGateOpenedAt=-1000.f;
