@@ -171,6 +171,7 @@ struct World {
     std::vector<WoodDrop> woodDrops;
     // Each slime owns independent health, bounce phase, AI and attack timers.
     std::vector<rpg::SlimeActor> slimes;
+    std::vector<rpg::ZombieActor> zombies;
     Vec2 sandboxCamera{};
     bool returnToIntegratedVillage=false;
     float horizontalGateOpenedAt=-1000.f;
@@ -241,7 +242,8 @@ struct ArtAssets {
     SDL_Texture* highGrass=nullptr;
     SDL_Texture* sandboxWall=nullptr;
     SDL_Texture* sandboxDoor=nullptr;
-    SDL_Texture* slimeAtlas=nullptr; // slam.png: eight animation frames in one row
+    SDL_Texture* slimeAtlas=nullptr;
+    SDL_Texture* zombieAtlas=nullptr; // slam.png: eight animation frames in one row
     SDL_Texture* hero=nullptr;
     SDL_Texture* father=nullptr;
     SDL_Texture* mother=nullptr;
