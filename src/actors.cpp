@@ -39,4 +39,15 @@ bool ZombieActor::takeDamage(int amount) noexcept {
     lastDamage=amount;hurtFlash=.24f;damageFloat=.65f;stagger=.22f;
     return true;
 }
+ZombieShooterActor::ZombieShooterActor() noexcept { hp=55; }
+bool ZombieShooterActor::takeDamage(int amount) noexcept {
+    if(!MonsterActor::takeDamage(amount))return false;
+    lastDamage=amount;
+    hurtFlash=.24f;
+    damageFloat=.65f;
+    stagger=.22f;
+    aiming=false;
+    drawTime=0.f;
+    return true;
+}
 } // namespace rpg
