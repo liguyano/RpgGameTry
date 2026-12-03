@@ -1745,6 +1745,30 @@ void drawWoodWall3DQuad(SDL_Renderer* r,Vec2 camera,
     constexpr int indices[6]={0,1,2,0,2,3};
     SDL_RenderGeometry(r,nullptr,vertices,4,indices,6);
 }
+// Crop the CENTER of the left/top panel of the 3-view wall.png.
+// The outer dark frame and transparent gutters are deliberately excluded.
+// The 4 vertex UVs are mapped onto the projected roof directly, so the
+// wooden planks follow the existing 3D geometry without changing its angle.
+void drawWoodWall3DTop(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
+                       WoodWallPoint3 a,WoodWallPoint3 b,
+                       WoodWallPoint3 c,WoodWallPoint3 d,
+                       Uint8 alpha,bool valid){
+    if(!texture)return;
+    constexpr float u0=.106f,u1=.292f,v0=.215f,v1=.707f;
+    const WoodWallPoint3 points[4]={a,b,c,d};
+    const SDL_FPoint uv[4]={{u0,v0},{u1,v0},{u1,v1},{u0,v1}};
+    const SDL_FColor tint=valid
+        ?SDL_FColor{1.f,1.f,1.f,float(alpha)/255.f}
+        :SDL_FColor{1.f,.42f,.42f,float(alpha)/255.f};
+    SDL_Vertex vertices[4]{};
+    for(int i=0;i<4;++i){
+        vertices[i].position=projectWoodWall(points[i],camera);
+        vertices[i].tex_coord=uv[i];
+        vertices[i].color=tint;
+    }
+    constexpr int indices[6]={0,1,2,0,2,3};
+    SDL_RenderGeometry(r,texture,vertices,4,indices,6);
+}
 void drawWoodWall3DLine(SDL_Renderer* r,Vec2 camera,
                         WoodWallPoint3 a,WoodWallPoint3 b,Uint8 alpha){
     const SDL_FPoint pa=projectWoodWall(a,camera);
@@ -1754,7 +1778,8 @@ void drawWoodWall3DLine(SDL_Renderer* r,Vec2 camera,
 }
 // Each wall is a 3D prism. The east/south faces are generated ONLY at the
 // outer perimeter of all the placed cells (the equivalent of face culling).
-void drawWoodWallCube3D(SDL_Renderer* r,Vec2 camera,int cx,int cy,
+void drawWoodWallCube3D(SDL_Renderer* r,SDL_Texture* wallTexture,
+                        Vec2 camera,int cx,int cy,
                         bool southNeighbor,bool eastNeighbor,
                         Uint8 alpha=255,bool valid=true){
     const float x=float(cx)*WOOD_WALL_CELL,y=float(cy)*WOOD_WALL_CELL;
@@ -1779,13 +1804,18 @@ void drawWoodWallCube3D(SDL_Renderer* r,Vec2 camera,int cx,int cy,
             drawWoodWall3DLine(r,camera,{xx,y1,z},{xx,y1,0.f},alpha);
         }
     }
-    // Roof from actual 3D corners, aligned with neighboring roof planes.
-    drawWoodWall3DQuad(r,camera,{x,y,z},{x1,y,z},
-        {x1,y1,z},{x,y1,z},topR,topG,topB,alpha);
-    // Horizontal plank joints shared across the structure's X direction.
-    for(float v:{.25f,.50f,.75f}){
-        const float yy=y+v*WOOD_WALL_CELL;
-        drawWoodWall3DLine(r,camera,{x,yy,z},{x1,yy,z},alpha);
+    // Top material uses a clean center crop of the user's wall.png.
+    // Keep the colored procedural roof as a safe fallback if it is missing.
+    if(wallTexture){
+        drawWoodWall3DTop(r,wallTexture,camera,
+            {x,y,z},{x1,y,z},{x1,y1,z},{x,y1,z},alpha,valid);
+    }else{
+        drawWoodWall3DQuad(r,camera,{x,y,z},{x1,y,z},
+            {x1,y1,z},{x,y1,z},topR,topG,topB,alpha);
+        for(float v:{.25f,.50f,.75f}){
+            const float yy=y+v*WOOD_WALL_CELL;
+            drawWoodWall3DLine(r,camera,{x,yy,z},{x1,yy,z},alpha);
+        }
     }
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
 }
@@ -1814,7 +1844,7 @@ void rebuildWoodWall3DCache(WoodWall3DCache& cache,const World& w){
         });
 }
 void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
-                        const ArtAssets& /*art*/,bool foreground){
+                        const ArtAssets& art,bool foreground){
     if(w.scene!=Scene::SANDBOX)return;
     static WoodWall3DCache cache;
     if(cache.snapshot!=w.builtWoodWalls)rebuildWoodWall3DCache(cache,w);
@@ -1825,18 +1855,18 @@ void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
         const float px=float(cell.x)*WOOD_WALL_CELL-camera.x;
         const float py=float(cell.y)*WOOD_WALL_CELL-camera.y;
         if(px<-70.f||px>WIDTH+70.f||py<-100.f||py>HEIGHT+90.f)continue;
-        drawWoodWallCube3D(r,camera,cell.x,cell.y,
+        drawWoodWallCube3D(r,art.woodWall,camera,cell.x,cell.y,
                            cell.hasSouth,cell.hasEast);
     }
 }
 void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
-                                  const ArtAssets& /*art*/){
+                                  const ArtAssets& art){
     if(w.scene!=Scene::SANDBOX || !w.buildingWoodWall)return;
     const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
     const int cx=int(std::floor((w.inventoryMouseX+camera.x)/WOOD_WALL_CELL));
     const int cy=int(std::floor((w.inventoryMouseY+camera.y)/WOOD_WALL_CELL));
     const bool valid=canPlaceWoodWall(w,cx,cy)&&woodInBag(w)>0;
-    drawWoodWallCube3D(r,camera,cx,cy,
+    drawWoodWallCube3D(r,art.woodWall,camera,cx,cy,
         w.builtWoodWalls.count(woodWallKey(cx,cy+1))!=0,
         w.builtWoodWalls.count(woodWallKey(cx+1,cy))!=0,
         170,valid);
