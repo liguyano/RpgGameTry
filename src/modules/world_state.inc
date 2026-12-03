@@ -30,6 +30,8 @@ struct Player {
     bool mouseCursorKnown=false;
     Vec2 mouseCursor{};
     float hurtTimer=0;
+    float hitStunTimer=0.f;
+    float hurtFlashTimer=0.f;
     int kills=0;
     bool moving=false;
     float animationTime=0.f;
