@@ -1604,6 +1604,19 @@ void drawSwordSwing(SDL_Renderer* r,const ArtAssets& art,
 
 // A few small translucent pixels near the boots. Particles are spawned in
 // world coordinates, then shifted with the village camera during rendering.
+// Add a transparent midnight-blue veil over the completed world frame.
+// No render target or per-frame texture is created. UI is drawn afterwards.
+void drawNightTint(SDL_Renderer* renderer,float worldTime){
+    const float dark=day_night::darkness(worldTime);
+    if(dark<=.001f)return;
+    SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
+    // Blue-black instead of pure black retains outdoor forms at night.
+    SDL_SetRenderDrawColor(renderer,10,16,34,
+        Uint8(std::clamp(dark*207.f,0.f,255.f)));
+    const SDL_FRect fullScreen{0.f,0.f,float(WIDTH),float(HEIGHT)};
+    SDL_RenderFillRect(renderer,&fullScreen);
+    SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
+}
 // Draw before the hero so the feet always remain in the foreground.
 void drawFootstepParticles(SDL_Renderer* renderer,
                            const footsteps::Emitter& emitter,Vec2 camera){
