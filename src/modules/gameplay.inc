@@ -119,6 +119,7 @@ bool damageHero(World& w,int rawDamage,Vec2 source){
     return true;
 }
 bool beginAxeChop(World& w,float screenX,float screenY){
+    if(w.hero.hitStunTimer>0.f)return false;
     if((w.scene!=Scene::SANDBOX && w.scene!=Scene::VILLAGE) ||
        w.quickSlots[size_t(w.quickSelected)]!=2)return false;
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
@@ -1105,12 +1106,8 @@ void update(World& w,const bool* keys,float dt){
                               float(i%3)*.19f;
                 // The player can still evade the committed swing by moving
                 // out of range during its visible windup.
-                if(distance<combat::ENEMY_ATTACK_RANGE && w.hero.hurtTimer<=0.f){
-                    w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
-                        equipment::ENEMY_ATTACK,equipment::defense(w.equipped)));
-                    w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
-                    if(w.hero.hp<=0)w.lost=true;
-                }
+                if(distance<combat::ENEMY_ATTACK_RANGE && w.hero.hurtTimer<=0.f)
+                    damageHero(w,equipment::ENEMY_ATTACK,e.pos);
             }
             continue;
         }
