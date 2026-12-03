@@ -603,6 +603,19 @@ void updateSandboxSlime(World& w,float dt){
             direction=headings[slime.direction];
         }
         if(direction.x==0.f && direction.y==0.f)continue;
+        if(alert){
+            // Route to the individual's flank slot, not the same hero pixel.
+            // A* is triggered only when an approaching obstacle is detected.
+            const Vec2 target=distance<58.f?w.hero.pos:
+                sandbox_ai::approachSlot(w.hero.pos,index,w.slimes.size(),
+                                         42.f,-.35f);
+            direction=sandbox_path::steer(slime,direction,target,dt,
+                [&](Vec2 from,Vec2 next){
+                    return sandboxSlimeWorldBlocked(w,from,next);
+                });
+        }else{
+            slime.routeCount=0;slime.routeIndex=0;
+        }
         const float speed=alert?77.f:39.f;
         auto tryMove=[&](Vec2 heading){
             if(heading.x==0.f && heading.y==0.f)return false;
@@ -671,7 +684,14 @@ void updateSandboxZombies(World& w,float dt){
         const Vec2 preferred=sandbox_ai::heading(w.zombies,index,w.hero.pos,
                                                   58.f,50.f,63.f,1.10f);
         if(sandbox_ai::length(preferred)<.01f)continue;
-        zombie.facing=preferred;
+        const Vec2 target=distance<63.f?w.hero.pos:
+            sandbox_ai::approachSlot(w.hero.pos,index,w.zombies.size(),
+                                     58.f,1.10f);
+        const Vec2 navigated=sandbox_path::steer(zombie,preferred,target,dt,
+            [&](Vec2 from,Vec2 next){
+                return sandboxSlimeWorldBlocked(w,from,next);
+            });
+        zombie.facing=navigated;
         const float speed=48.f;
         auto advance=[&](Vec2 dir){
             if(dir.x==0.f && dir.y==0.f)return false;
@@ -680,14 +700,14 @@ void updateSandboxZombies(World& w,float dt){
             if(sandboxSlimeWorldBlocked(w,zombie.pos,next))return false;
             zombie.pos=next;return true;
         };
-        if(!advance(preferred)){
-            const Vec2 side{-preferred.y,preferred.x};
-            if(!advance({preferred.x,0.f}) &&
-               !advance({0.f,preferred.y}) &&
-               !advance(normalized({preferred.x+side.x*.75f,
-                                    preferred.y+side.y*.75f})))
-                advance(normalized({preferred.x-side.x*.75f,
-                                    preferred.y-side.y*.75f}));
+        if(!advance(navigated)){
+            const Vec2 side{-navigated.y,navigated.x};
+            if(!advance({navigated.x,0.f}) &&
+               !advance({0.f,navigated.y}) &&
+               !advance(normalized({navigated.x+side.x*.75f,
+                                    navigated.y+side.y*.75f})))
+                advance(normalized({navigated.x-side.x*.75f,
+                                    navigated.y-side.y*.75f}));
         }
     }
 }
@@ -789,8 +809,17 @@ void updateSandboxShooters(World& w,float dt){
                                                      215.f,.65f);
             movement=normalized({slot.x-shooter.pos.x,slot.y-shooter.pos.y});
         }
-        if((movement.x==0.f && movement.y==0.f) || (clear && distance>=135.f))
+        if((movement.x==0.f && movement.y==0.f) || (clear && distance>=135.f)){
+            shooter.routeCount=0;shooter.routeIndex=0;
             continue;
+        }
+        const Vec2 target=distance<135.f?
+            Vec2{shooter.pos.x+movement.x*190.f,shooter.pos.y+movement.y*190.f}:
+            sandbox_ai::approachSlot(w.hero.pos,i,w.shooters.size(),215.f,.65f);
+        movement=sandbox_path::steer(shooter,movement,target,dt,
+            [&](Vec2 from,Vec2 next){
+                return sandboxSlimeWorldBlocked(w,from,next);
+            });
         const float speed=46.f;
         auto advance=[&](Vec2 dir){
             if(dir.x==0.f && dir.y==0.f)return false;
