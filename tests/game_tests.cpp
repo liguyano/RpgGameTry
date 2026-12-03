@@ -183,6 +183,10 @@ int main() {
     assert(combat::ENEMY_WINDUP>.3f);
     assert(combat::ENEMY_RECOVERY>combat::ENEMY_WINDUP);
     assert(combat::ENEMY_STAGGER>0.f);
+    assert(std::fabs(combat::HERO_INVULNERABILITY-.20f)<.00001f);
+    assert(std::fabs(combat::HERO_HIT_STUN-.10f)<.00001f);
+    assert(combat::HERO_KNOCKBACK>0.f);
+    assert(combat::HERO_HURT_FLASH>=combat::HERO_HIT_STUN);
     // Eastern battle map: the left wooden crossing is actually traversable.
     assert(!east_map::blocked(east_map::ENTRY));
     assert(!east_map::blocked(east_map::CAMP_TRIGGER));
