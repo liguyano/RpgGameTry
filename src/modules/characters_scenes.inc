@@ -67,11 +67,11 @@ void drawVillagerSprite(SDL_Renderer* renderer,const ArtAssets& art,
 // Story NPCs retain fixed plot coordinates and interactions; additional NPCs
 // stroll near their respective homes. Draw in two passes around the hero.
 void drawVillagePopulation(SDL_Renderer* renderer,const ArtAssets& art,
-                           const World& world,Vec2 camera,bool foreground){
+                           const World& world,Vec2 camera,bool foreground,float villageOffsetY=0.f){
     const int questType[3]={0,2,6}; // Elder / Merchant / Guard
     for(int i=0;i<3;i++){
         const Vec2 location=npcPosition(world,i);
-        if((location.y>world.hero.pos.y)!=foreground)continue;
+        if((location.y+villageOffsetY>world.hero.pos.y)!=foreground)continue;
         Character npc=VILLAGERS[size_t(i)];
         npc.p={location.x-camera.x,location.y-camera.y};
         drawVillagerSprite(renderer,art,questType[i],npc.p,{0.f,1.f},false,
@@ -80,7 +80,7 @@ void drawVillagePopulation(SDL_Renderer* renderer,const ArtAssets& art,
     constexpr std::array<int,VILLAGER_COUNT> types{{1,3,4,5,6,7,1,3}};
     for(int i=0;i<VILLAGER_COUNT;i++){
         const VillagerMotion& motion=world.villagers[size_t(i)];
-        if((motion.position.y>world.hero.pos.y)!=foreground)continue;
+        if((motion.position.y+villageOffsetY>world.hero.pos.y)!=foreground)continue;
         const Vec2 screen{motion.position.x-camera.x,motion.position.y-camera.y};
         if(screen.x<-80.f||screen.y<-95.f||screen.x>WIDTH+80.f||screen.y>HEIGHT+75.f)continue;
         Character fallback{{0,0},"VILLAGER",106,132,85,false,false};
