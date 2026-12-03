@@ -258,45 +258,81 @@ bool sandboxWallTestArea(float x,float y,float padding=0.f){
     return x>=WALL_LEFT-padding && x<=WALL_RIGHT+padding &&
            y>=WALL_TOP-padding && y<=WALL_BOTTOM+padding;
 }
-bool sandboxWallBlocked(Vec2 p,float radius){
+// The test courtyard has two independent gates: animated north (horizontal
+// side) and a simple temporarily invisible east (vertical side).
+constexpr float GATE_X=(WALL_LEFT+WALL_RIGHT)*.5f;
+constexpr float GATE_Y=(WALL_TOP+WALL_BOTTOM)*.5f;
+constexpr float H_GATE_WIDTH=82.f,V_GATE_HEIGHT=92.f;
+bool sandboxHorizontalGateOpen(const World& w){
+    return w.time < w.horizontalGateUntil &&
+           (w.time-w.horizontalGateOpenedAt)>=.44f;
+}
+bool sandboxVerticalGateOpen(const World& w){
+    return w.time < w.verticalGateUntil;
+}
+bool sandboxWallBlocked(const World& w,Vec2 p,float radius){
     auto hit=[&](float l,float t,float rr,float b){
         return p.x+radius>l && p.x-radius<rr &&
                p.y+radius>t && p.y-radius<b;
     };
+    const bool northGate=sandboxHorizontalGateOpen(w);
+    const bool eastGate=sandboxVerticalGateOpen(w);
     constexpr float thick=20.f;
-    return hit(WALL_LEFT-10.f,WALL_TOP-10.f,WALL_RIGHT+10.f,WALL_TOP+10.f) ||
+    const bool north=(northGate
+        ?hit(WALL_LEFT-10.f,WALL_TOP-10.f,GATE_X-H_GATE_WIDTH*.5f,WALL_TOP+10.f) ||
+         hit(GATE_X+H_GATE_WIDTH*.5f,WALL_TOP-10.f,WALL_RIGHT+10.f,WALL_TOP+10.f)
+        :hit(WALL_LEFT-10.f,WALL_TOP-10.f,WALL_RIGHT+10.f,WALL_TOP+10.f));
+    const bool east=(eastGate
+        ?hit(WALL_RIGHT-10.f,WALL_TOP,WALL_RIGHT+10.f,GATE_Y-V_GATE_HEIGHT*.5f) ||
+         hit(WALL_RIGHT-10.f,GATE_Y+V_GATE_HEIGHT*.5f,WALL_RIGHT+10.f,WALL_BOTTOM)
+        :hit(WALL_RIGHT-10.f,WALL_TOP,WALL_RIGHT+10.f,WALL_BOTTOM));
+    return north ||
            hit(WALL_LEFT-10.f,WALL_BOTTOM-10.f,WALL_RIGHT+10.f,WALL_BOTTOM+10.f) ||
-           hit(WALL_LEFT-10.f,WALL_TOP,WALL_LEFT+10.f,WALL_BOTTOM) ||
-           hit(WALL_RIGHT-10.f,WALL_TOP,WALL_RIGHT+10.f,WALL_BOTTOM);
+           hit(WALL_LEFT-10.f,WALL_TOP,WALL_LEFT+10.f,WALL_BOTTOM) || east;
+}
+bool interactSandboxGate(World& w){
+    if(w.scene!=Scene::SANDBOX)return false;
+    const Vec2 p=w.hero.pos;
+    // Can activate from either side, with no need to point the hero at it.
+    if(std::abs(p.x-GATE_X)<H_GATE_WIDTH*.5f+33.f &&
+       std::abs(p.y-WALL_TOP)<75.f){
+        w.horizontalGateOpenedAt=w.time;
+        w.horizontalGateUntil=w.time+5.6f;
+        return true;
+    }
+    if(std::abs(p.y-GATE_Y)<V_GATE_HEIGHT*.5f+31.f &&
+       std::abs(p.x-WALL_RIGHT)<76.f){
+        w.verticalGateUntil=w.time+5.0f;
+        return true;
+    }
+    return false;
 }
 void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                               const ArtAssets& art,bool foreground){
     if(!art.sandboxWall)return;
     float texW=0.f,texH=0.f;
-    if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) ||
-       texW<=0.f || texH<=0.f)return;
+    if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) || texW<=0.f || texH<=0.f)return;
     const float sx=texW/1774.f,sy=texH/887.f;
-    // Tightly crop the independent wall sprites to remove the transparent
-    // border responsible for the visible gap at every repeat.
     const SDL_FRect post{474.f*sx,545.f*sy,148.f*sx,282.f*sy};
     const SDL_FRect horizontal{755.f*sx,592.f*sy,243.f*sx,180.f*sy};
     const SDL_FRect vertical{1149.f*sx,540.f*sy,97.f*sx,267.f*sy};
     const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
     constexpr float postW=43.f,postH=75.f;
     constexpr float horizontalH=52.f,verticalW=34.f;
-    auto draw=[&](const SDL_FRect& src,float x,float y,float width,float height){
-        if(width<=0.f || height<=0.f || src.w<=0.f || src.h<=0.f)return;
+    auto drawTexture=[&](SDL_Texture* texture,const SDL_FRect& src,
+                         float x,float y,float width,float height){
+        if(!texture || width<=0.f || height<=0.f || src.w<=0.f || src.h<=0.f)return;
         const SDL_FRect dst{x-camX,y-camY,width,height};
-        if(dst.x>WIDTH || dst.y>HEIGHT || dst.x+dst.w<0 || dst.y+dst.h<0)return;
-        SDL_RenderTexture(r,art.sandboxWall,&src,&dst);
+        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)return;
+        SDL_RenderTexture(r,texture,&src,&dst);
     };
-    // Tile whole wall segments at their native aspect ratio, with a tiny
-    // 2px overlap to eliminate seams from transparent pixels / rounding.
-    // Only the source of the last segment is cropped to fit exactly.
+    auto draw=[&](const SDL_FRect& src,float x,float y,float width,float height){
+        drawTexture(art.sandboxWall,src,x,y,width,height);
+    };
+    // Fixed-size wall modules with source cropping for the final partial tile.
     auto horizontalTiles=[&](float left,float right,float top){
         const float naturalWidth=horizontal.w/horizontal.h*horizontalH;
-        constexpr float overlap=10.f;
-        const float advance=naturalWidth-overlap;
+        const float advance=naturalWidth-10.f;
         for(float x=left;x<right-.01f;x+=advance){
             const float length=std::min(naturalWidth,right-x);
             SDL_FRect src=horizontal;
@@ -306,8 +342,7 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     };
     auto verticalTiles=[&](float x,float top,float bottom){
         const float naturalHeight=vertical.h/vertical.w*verticalW;
-        constexpr float overlap=5.f;
-        const float advance=naturalHeight-overlap;
+        const float advance=naturalHeight-5.f;
         for(float y=top;y<bottom-.01f;y+=advance){
             const float length=std::min(naturalHeight,bottom-y);
             SDL_FRect src=vertical;
@@ -315,20 +350,47 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
             draw(src,x,y,verticalW,length);
         }
     };
-    // Draw standing side walls before corner pillars; all use the existing
-    // world-space enclosure and collision geometry.
+    // Vertical gates disappear entirely while open. The wall body has a
+    // permanent opening; the gate's separate blocking piece fills it closed.
     if((WALL_BOTTOM>w.hero.pos.y)==foreground){
         const float top=WALL_TOP-postH*.14f;
         const float bottom=WALL_BOTTOM-postH*.14f;
         verticalTiles(WALL_LEFT-verticalW*.5f,top,bottom);
-        verticalTiles(WALL_RIGHT-verticalW*.5f,top,bottom);
+        verticalTiles(WALL_RIGHT-verticalW*.5f,top,GATE_Y-V_GATE_HEIGHT*.5f);
+        verticalTiles(WALL_RIGHT-verticalW*.5f,GATE_Y+V_GATE_HEIGHT*.5f,bottom);
+        if(!sandboxVerticalGateOpen(w))
+            verticalTiles(WALL_RIGHT-verticalW*.5f,
+                          GATE_Y-V_GATE_HEIGHT*.5f,
+                          GATE_Y+V_GATE_HEIGHT*.5f);
     }
     for(float y : {WALL_TOP,WALL_BOTTOM}){
         if((y>w.hero.pos.y)!=foreground)continue;
-        // Connect masonry behind the corner posts, not over their stone bodies.
-        horizontalTiles(WALL_LEFT-postW*.30f,
-                        WALL_RIGHT+postW*.30f,y-horizontalH);
-        // Full posts drawn last, including their bases and caps.
+        if(y==WALL_TOP){
+            // The upper wall has a real opening even when closed. The door
+            // sprite occupies this opening and plays its top-row frames.
+            horizontalTiles(WALL_LEFT-postW*.30f,GATE_X-H_GATE_WIDTH*.5f,y-horizontalH);
+            horizontalTiles(GATE_X+H_GATE_WIDTH*.5f,WALL_RIGHT+postW*.30f,y-horizontalH);
+            if(art.sandboxDoor){
+                float dw=0.f,dh=0.f;
+                if(SDL_GetTextureSize(art.sandboxDoor,&dw,&dh) && dw>0.f&&dh>0.f){
+                    // Eight successive horizontal double-door poses, first
+                    // row only. Later frames show both leaves swung aside.
+                    constexpr int frames=8;
+                    const float elapsed=w.time-w.horizontalGateOpenedAt;
+                    int frame=0;
+                    if(w.time<w.horizontalGateUntil)
+                        frame=std::clamp(int(elapsed/.085f),0,frames-1);
+                    const SDL_FRect source{float(frame)*dw/frames,56.f*dh/724.f,
+                                            dw/frames,192.f*dh/724.f};
+                    drawTexture(art.sandboxDoor,source,
+                                GATE_X-H_GATE_WIDTH*.5f,y-horizontalH-6.f,
+                                H_GATE_WIDTH,horizontalH+7.f);
+                }
+            }
+        }else{
+            horizontalTiles(WALL_LEFT-postW*.30f,WALL_RIGHT+postW*.30f,y-horizontalH);
+        }
+        // Draw all corner posts last so neither gate nor wall hides them.
         draw(post,WALL_LEFT-postW*.5f,y-postH,postW,postH);
         draw(post,WALL_RIGHT-postW*.5f,y-postH,postW,postH);
     }
