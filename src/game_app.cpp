@@ -115,6 +115,10 @@ int GameApplication::run(int argc,char** argv){
             if(ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN &&
                ev.button.button==SDL_BUTTON_RIGHT){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
+                if(world.buildingWoodWall){
+                    world.buildingWoodWall=false;
+                    continue;
+                }
                 if(!world.inventoryOpen){
                     if(world.won && world.scene==Scene::OUTSKIRTS){
                         returnToVillage(world);
@@ -144,6 +148,9 @@ int GameApplication::run(int argc,char** argv){
                     if(size_t(world.dialogueAge*34.f)<world.dialogue.size())
                         world.dialogueAge=float(world.dialogue.size())/34.f+1.f;
                     else interact(world);
+                }
+                else if(world.buildingWoodWall && world.scene==Scene::SANDBOX){
+                    placeWoodWall(world,{float(ev.button.x),float(ev.button.y)});
                 }
                 else if(!world.inventoryOpen && !world.shopMenu &&
                         ev.button.x>=281.f && ev.button.x<681.f &&
@@ -195,6 +202,16 @@ int GameApplication::run(int argc,char** argv){
                         world.shopFeedback.clear();
                     }else if(ev.key.key==SDLK_RETURN || ev.key.key==SDLK_E){
                         purchaseShopSelection(world);
+                    }
+                    continue;
+                }
+                if(ev.key.key==SDLK_P && !world.inventoryOpen){
+                    if(world.scene==Scene::SANDBOX){
+                        world.buildingWoodWall=!world.buildingWoodWall;
+                        world.sandboxActionMessage=world.buildingWoodWall
+                            ?"BUILD: LEFT CLICK PLACE  RIGHT CLICK CANCEL"
+                            :"BUILD MODE OFF";
+                        world.sandboxActionMessageTimer=2.5f;
                     }
                     continue;
                 }
@@ -323,6 +340,7 @@ int GameApplication::run(int argc,char** argv){
             drawSandboxShooters(renderer,world,art,false);
             drawSandboxWallEnclosure(renderer,world,art,false);
             drawSandboxHighGrass(renderer,world,art,false);
+            drawBuiltWoodWalls(renderer,world,art,false);
         }else if(world.scene==Scene::VILLAGE){
             if(world.largeVillage && art.village){
                 const Vec2 camera=village::camera(world.hero.pos);
@@ -476,6 +494,7 @@ int GameApplication::run(int argc,char** argv){
             drawSandboxShooters(renderer,world,art,true);
             drawSandboxWallEnclosure(renderer,world,art,true);
             drawSandboxHill(renderer,world,true);
+            drawBuiltWoodWalls(renderer,world,art,true);
             if(world.largeVillage){
                 const float camX=world.hero.pos.x-WIDTH*.5f;
                 const float camY=world.hero.pos.y-HEIGHT*.5f;
@@ -498,12 +517,16 @@ int GameApplication::run(int argc,char** argv){
             drawAnimatedFountain(renderer,art,camera,world.hero.pos.y,world.time,true);
             drawVillagePopulation(renderer,art,world,camera,true);
         }
+        drawWoodWallPlacementPreview(renderer,world,art);
         // Lighting comes after every world sprite (including the player and
         // foreground trees), but before HUD/menus so text stays readable.
         if(world.scene==Scene::SANDBOX ||
            world.scene==Scene::VILLAGE ||
            world.scene==Scene::OUTSKIRTS)
             drawNightTint(renderer,world.time);
+        if(world.buildingWoodWall && world.scene==Scene::SANDBOX)
+            fillText(renderer,"P BUILD  LEFT PLACE  RIGHT CANCEL  WOOD: "+
+                     std::to_string(woodInBag(world)),275,8,1,244,214,160);
         fillText(renderer,world.skeletalMode?"F4 OLD BONES":"F4 PAPER DOLL",
                  12,HEIGHT-22,2,world.skeletalMode?130:201,
                  world.skeletalMode?239:202,165);
