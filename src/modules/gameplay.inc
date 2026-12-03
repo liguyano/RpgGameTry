@@ -365,8 +365,12 @@ void update(World& w,const bool* keys,float dt){
         else {w.dialogueAge+=dt;return;}
     }
     if(w.scene==Scene::HOME)updateFamilyMotion(w.family,w.hero.pos,dt);
-    if(w.scene==Scene::VILLAGE && w.largeVillage)
-        updateVillagerMotion(w.villagers,w.hero.pos,dt);
+    if(w.largeVillage && (w.scene==Scene::VILLAGE ||
+       (w.scene==Scene::SANDBOX && sandboxVillageContains(w.hero.pos,180.f)))){
+        const Vec2 player=w.scene==Scene::SANDBOX
+            ?sandboxVillageLocal(w.hero.pos):w.hero.pos;
+        updateVillagerMotion(w.villagers,player,dt);
+    }
     w.hero.slashTimer=std::max(0.f,w.hero.slashTimer-dt);
     if(w.hero.bowCharging)w.hero.bowChargeTimer=std::min(.55f,w.hero.bowChargeTimer+dt);
     updateArrows(w,dt);
@@ -410,11 +414,13 @@ void update(World& w,const bool* keys,float dt){
             };
             Vec2 next{w.hero.pos.x+dir.x*PLAYER_SPEED*dt,w.hero.pos.y};
             if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next) &&
-               !sandboxWallBlocked(w,next,11.f))
+               !sandboxWallBlocked(w,next,11.f) &&
+               !(sandboxVillageContains(next) && village::blocked(sandboxVillageLocal(next),11.f)))
                 w.hero.pos.x=next.x;
             next={w.hero.pos.x,w.hero.pos.y+dir.y*PLAYER_SPEED*dt};
             if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next) &&
-               !sandboxWallBlocked(w,next,11.f))
+               !sandboxWallBlocked(w,next,11.f) &&
+               !(sandboxVillageContains(next) && village::blocked(sandboxVillageLocal(next),11.f)))
                 w.hero.pos.y=next.y;
             updateSandboxCamera(w);
         }else{
