@@ -218,7 +218,10 @@ int main() {
     footsteps::update(emitter,1,{200.f,300.f},{200.f,300.f},.03f);
     assert(footsteps::activeCount(emitter)==0);
     footsteps::update(emitter,1,{200.f,300.f},{225.f,300.f},.03f);
-    assert(footsteps::activeCount(emitter)==2);
+    assert(footsteps::activeCount(emitter)==3);
+    for(const auto& particle:emitter.particles)
+        if(particle.life>0.f)
+            assert(particle.surface==footsteps::Surface::Grass);
     assert(emitter.particles[0].position.x>190.f);
     // Same scene + no displacement: no new emission, but existing dust fades.
     const int previous=footsteps::activeCount(emitter);
@@ -234,6 +237,20 @@ int main() {
                           {275.f,300.f},.03f);
     assert(footsteps::activeCount(emitter)<=footsteps::CAPACITY);
     // Large teleports, such as changing scenes, must not create smoke clouds.
+    footsteps::reset(emitter,3);
+    footsteps::update(emitter,3,{100.f,100.f},{122.f,100.f},
+                      .03f,true,footsteps::Surface::Stone);
+    assert(footsteps::activeCount(emitter)==2);
+    for(const auto& particle:emitter.particles)
+        if(particle.life>0.f)
+            assert(particle.surface==footsteps::Surface::Stone);
+    footsteps::reset(emitter,3);
+    footsteps::update(emitter,3,{100.f,100.f},{122.f,100.f},
+                      .03f,true,footsteps::Surface::Dirt);
+    assert(footsteps::activeCount(emitter)==3);
+    for(const auto& particle:emitter.particles)
+        if(particle.life>0.f)
+            assert(particle.surface==footsteps::Surface::Dirt);
     footsteps::reset(emitter,2);
     footsteps::update(emitter,2,{0.f,0.f},{400.f,400.f},.03f);
     assert(footsteps::activeCount(emitter)==0);
