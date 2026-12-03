@@ -1,8 +1,10 @@
 // world_state.inc — implementation fragment; included inside main.cpp's anonymous namespace.
 // Keep the relative include order when refactoring dependencies.
-struct Enemy {
-    Vec2 pos;
-    int hp=equipment::ENEMY_HEALTH;
+struct Enemy : public rpg::MonsterActor {
+    Enemy(){hp=equipment::ENEMY_HEALTH;}
+    Enemy(Vec2 at,int health,float cooldown,float phase){
+        pos=at;hp=health;attackTimer=cooldown;wobble=phase;
+    }
     float attackTimer=0;
     float wobble=0;
     float windup=0.f;
@@ -11,7 +13,6 @@ struct Enemy {
     float floatDamage=0.f;
     int damageNumber=0;
     bool preparing=false;
-    Vec2 facing{0.f,1.f};
 };
 struct Player {
     Vec2 pos{WIDTH/2.f,HEIGHT/2.f};
@@ -54,13 +55,10 @@ struct ArrowProjectile {
 
 // Each relative follows a small safe route within the cottage, with pauses and
 // direction changes. The location is authoritative for rendering and E interaction.
-struct FamilyMotion {
-    Vec2 position{};
-    Vec2 facing{0.f,1.f};
+struct FamilyMotion : public rpg::VillagerActor {
     int nextWaypoint=0;
     float wait=0.f;
     float walkingTime=0.f;
-    bool moving=false;
 };
 constexpr std::array<std::array<Vec2,3>,3> FAMILY_ROUTES{{
     {{{300,260},{310,290},{255,282}}},  // Mother: between hearth and kitchen
@@ -103,15 +101,12 @@ void updateFamilyMotion(std::array<FamilyMotion,3>& family,Vec2 hero,float dt){
 // Eight additional citizens follow small deterministic routes near their spawn.
 // World-space anchors are in the 1536x1024 village image.
 constexpr int VILLAGER_COUNT=8;
-struct VillagerMotion {
-    Vec2 position{};
+struct VillagerMotion : public rpg::VillagerActor {
     Vec2 home{};
-    Vec2 facing{0.f,1.f};
     Vec2 destination{};
     float pause=0.f;
     float walkingTime=0.f;
     int step=0;
-    bool moving=false;
 };
 constexpr std::array<Vec2,VILLAGER_COUNT> EXTRA_VILLAGER_START{{
     {540.f,608.f},{322.f,418.f},{980.f,561.f},{514.f,755.f},
@@ -174,19 +169,8 @@ struct World {
     std::unordered_map<ChunkCoord,SandboxChunk,ChunkCoordHash> sandboxChunks;
     std::unordered_map<uint64_t,SandboxTreeState> sandboxTreeStates;
     std::vector<WoodDrop> woodDrops;
-    // Passive 8-direction patrol test outside the eastern village wall.
-    Vec2 slimePos{-1603.f,-943.f};
-    int slimeDirection=0;
-    float slimeDirectionTime=0.f;
-    float slimeAnimTime=0.f;
-    int slimeHp=45;
-    float slimeAttackCooldown=0.f;
-    float slimeAttackWindup=0.f;
-    float slimeHurtFlash=0.f;
-    float slimeDamageFloat=0.f;
-    float slimeStagger=0.f;
-    int slimeLastDamage=0;
-    bool slimeAttacking=false;
+    // Entity ownership: the slime now encapsulates its combat/animation state.
+    rpg::SlimeActor slime;
     Vec2 sandboxCamera{};
     bool returnToIntegratedVillage=false;
     float horizontalGateOpenedAt=-1000.f;
