@@ -506,34 +506,48 @@ void pruneSandboxTerrainData(World& w){
     }
 }
 
-// Spawn six independent slimes in a loose cluster outside the north gate.
-// Colliding positions are nudged away from solid world geometry.
-void spawnNorthGateSlimes(World& w){
-    w.slimes.clear();
-    static constexpr Vec2 offsets[6]={
-        {-88.f,-100.f},{-36.f,-125.f},{38.f,-100.f},
-        {92.f,-143.f},{-118.f,-180.f},{113.f,-209.f}
-    };
-    for(size_t i=0;i<6;i++){
-        rpg::SlimeActor slime;
-        const Vec2 intended{GATE_X+offsets[i].x,WALL_TOP+offsets[i].y};
-        slime.pos=intended;
-        if(sandboxSlimeWorldBlocked(w,intended,intended)){
-            bool found=false;
-            for(int ring=1;ring<=8 && !found;ring++)
-                for(int k=0;k<8;k++){
-                    Vec2 p{intended.x+float((k%3)-1)*float(ring)*19.f,
-                           intended.y+float((k/3)-1)*float(ring)*19.f};
-                    if(!sandboxSlimeWorldBlocked(w,intended,p)){
-                        slime.pos=p;found=true;break;
-                    }
-                }
-            if(!found)continue;
-        }
-        slime.direction=int(i%8);
-        slime.animationTime=float(i)*.11f;
-        w.slimes.push_back(slime);
+// Pick a free off-player position using bounded deterministic candidates.
+// Each attempt uses actual tree/river/wall/village collision, not a random
+// unchecked position. No global scans or extra objects are allocated.
+bool sandboxSpawnPosition(World& w,Vec2& out){
+    const unsigned serial=++w.spawnSerial;
+    const uint32_t seed=sandboxNoise(int(std::floor(w.hero.pos.x/32.f))+int(serial)*17,
+                                      int(std::floor(w.hero.pos.y/32.f))-int(serial)*13,
+                                      w.sandboxSeed^0xA117U);
+    for(int attempt=0;attempt<28;++attempt){
+        const float radians=6.28318530718f*
+            float((seed+uint32_t(attempt)*2654435761U)%65536U)/65536.f;
+        const float distance=235.f+float((seed>>9)+uint32_t(attempt)*97U)%165U;
+        const Vec2 pos{w.hero.pos.x+std::cos(radians)*distance,
+                       w.hero.pos.y+std::sin(radians)*distance};
+        if(sandboxSlimeWorldBlocked(w,pos,pos))continue;
+        // Monsters spawn outdoors, not on top of villagers, fountains or houses.
+        if(sandboxVillageContains(pos,22.f))continue;
+        bool occupied=false;
+        for(const auto& e:w.slimes)
+            if(e.alive() && game::distanceSquared(e.pos,pos)<65.f*65.f)
+                occupied=true;
+        for(const auto& e:w.zombies)
+            if(e.alive() && game::distanceSquared(e.pos,pos)<65.f*65.f)
+                occupied=true;
+        for(const auto& e:w.shooters)
+            if(e.alive() && game::distanceSquared(e.pos,pos)<65.f*65.f)
+                occupied=true;
+        if(occupied)continue;
+        out=pos;
+        return true;
     }
+    return false;
+}
+bool spawnOutdoorSlime(World& w){
+    Vec2 pos{};
+    if(!sandboxSpawnPosition(w,pos))return false;
+    rpg::SlimeActor slime;
+    slime.pos=pos;
+    slime.direction=int(w.spawnSerial%8U);
+    slime.animationTime=float(w.spawnSerial%7U)*.11f;
+    w.slimes.push_back(slime);
+    return true;
 }
 void updateSandboxSlime(World& w,float dt){
     if(w.scene!=Scene::SANDBOX)return;
@@ -645,18 +659,14 @@ void updateSandboxSlime(World& w,float dt){
                            .78539816f))+8)%8;
     }
 }
-// Zombies use the common MonsterActor interface and sandbox collisions.
-void spawnNorthGateZombies(World& w){
-    w.zombies.clear();
-    static constexpr Vec2 offsets[]={
-        {-185.f,-115.f},{180.f,-155.f},{36.f,-255.f}
-    };
-    for(const Vec2 offset:offsets){
-        rpg::ZombieActor zombie;
-        zombie.pos={GATE_X+offset.x,WALL_TOP+offset.y};
-        if(!sandboxSlimeWorldBlocked(w,zombie.pos,zombie.pos))
-            w.zombies.push_back(zombie);
-    }
+// Zombies appear at night, one at a time, instead of a large entrance pack.
+bool spawnOutdoorZombie(World& w){
+    Vec2 pos{};
+    if(!sandboxSpawnPosition(w,pos))return false;
+    rpg::ZombieActor zombie;
+    zombie.pos=pos;
+    w.zombies.push_back(zombie);
+    return true;
 }
 void updateSandboxZombies(World& w,float dt){
     if(w.scene!=Scene::SANDBOX)return;
@@ -711,30 +721,66 @@ void updateSandboxZombies(World& w,float dt){
         }
     }
 }
-// Spawn a few ranged zombies outside the north gate on navigable ground.
-void spawnNorthGateShooters(World& w){
+// Ranged undead share night spawning but keep independent archer AI.
+bool spawnOutdoorShooter(World& w){
+    Vec2 pos{};
+    if(!sandboxSpawnPosition(w,pos))return false;
+    rpg::ZombieShooterActor shooter;
+    shooter.pos=pos;
+    w.shooters.push_back(shooter);
+    return true;
+}
+void resetOutdoorEncounters(World& w){
+    w.slimes.clear();
+    w.zombies.clear();
     w.shooters.clear();
-    static constexpr Vec2 offsets[]={
-        {-150.f,-265.f},{176.f,-265.f},{-25.f,-335.f}
-    };
-    for(const Vec2 offset:offsets){
-        rpg::ZombieShooterActor shooter;
-        const Vec2 desired{GATE_X+offset.x,WALL_TOP+offset.y};
-        shooter.pos=desired;
-        if(sandboxSlimeWorldBlocked(w,desired,desired)){
-            bool placed=false;
-            for(int ring=1;ring<=12 && !placed;++ring)
-                for(int side=0;side<8;++side){
-                    const float angle=float(side)*.78539816f;
-                    const Vec2 candidate{desired.x+std::cos(angle)*float(ring)*24.f,
-                                         desired.y+std::sin(angle)*float(ring)*24.f};
-                    if(!sandboxSlimeWorldBlocked(w,candidate,candidate)){
-                        shooter.pos=candidate;placed=true;break;
-                    }
-                }
-            if(!placed)continue;
+    w.enemyArrows.clear();
+    w.spawnInitialized=false;
+    w.spawnSerial=0;
+    w.spawnTimer=0.f;
+}
+void updateOutdoorSpawns(World& w){
+    if(w.scene!=Scene::SANDBOX)return;
+    const bool night=day_night::isNight(w.time);
+    if(!w.spawnInitialized || night!=w.spawnNight){
+        w.spawnInitialized=true;
+        w.spawnNight=night;
+        // Do not leave undead active in daylight or daytime slimes at night.
+        // Clearing hostile projectiles also prevents lingering arrows at dawn.
+        if(night){
+            w.slimes.clear();
+            spawnOutdoorZombie(w);
+            spawnOutdoorShooter(w);
+        }else{
+            w.zombies.clear();
+            w.shooters.clear();
+            w.enemyArrows.clear();
+            spawnOutdoorSlime(w);
         }
-        w.shooters.push_back(shooter);
+        w.spawnTimer=w.time+(night?38.f:52.f);
+        return;
+    }
+    if(w.time<w.spawnTimer)return;
+    // Hash-based variation makes arrivals occasional rather than synchronized.
+    const uint32_t roll=sandboxNoise(int(w.time/10.f),
+                                      int(w.spawnSerial),w.sandboxSeed^0xDADAU);
+    w.spawnTimer=w.time+(night?35.f:48.f)+float(roll%24U);
+    auto alive=[](const auto& group){
+        int count=0;
+        for(const auto& monster:group)if(monster.alive())++count;
+        return count;
+    };
+    if(night){
+        // Up to three melee and two ranged zombies; alternate arrival types.
+        if((roll&1U)==0U){
+            if(alive(w.zombies)<3)spawnOutdoorZombie(w);
+            else if(alive(w.shooters)<2)spawnOutdoorShooter(w);
+        }else{
+            if(alive(w.shooters)<2)spawnOutdoorShooter(w);
+            else if(alive(w.zombies)<3)spawnOutdoorZombie(w);
+        }
+    }else if(alive(w.slimes)<2){
+        spawnOutdoorSlime(w);
     }
 }
 // Test the entire sightline before beginning to draw the bow.
@@ -867,6 +913,7 @@ void updateEnemyArrows(World& w,float dt){
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
     w.time+=dt;
+    updateOutdoorSpawns(w);
     updateSandboxSlime(w,dt);
     updateSandboxZombies(w,dt);
     updateSandboxShooters(w,dt);
