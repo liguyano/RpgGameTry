@@ -174,6 +174,11 @@ struct World {
     std::unordered_map<ChunkCoord,SandboxChunk,ChunkCoordHash> sandboxChunks;
     std::unordered_map<uint64_t,SandboxTreeState> sandboxTreeStates;
     std::vector<WoodDrop> woodDrops;
+    // Passive 8-direction patrol test outside the eastern village wall.
+    Vec2 slimePos{-255.f,-65.f};
+    int slimeDirection=0;
+    float slimeDirectionTime=0.f;
+    float slimeAnimTime=0.f;
     Vec2 sandboxCamera{};
     bool returnToIntegratedVillage=false;
     float horizontalGateOpenedAt=-1000.f;
@@ -244,6 +249,7 @@ struct ArtAssets {
     SDL_Texture* highGrass=nullptr;
     SDL_Texture* sandboxWall=nullptr;
     SDL_Texture* sandboxDoor=nullptr;
+    SDL_Texture* slimeAtlas=nullptr; // slam.png: eight animation frames in one row
     SDL_Texture* hero=nullptr;
     SDL_Texture* father=nullptr;
     SDL_Texture* mother=nullptr;
