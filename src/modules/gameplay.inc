@@ -92,7 +92,7 @@ bool canPlaceWoodWall(World& w,int cellX,int cellY){
     const Vec2 center{(float(cellX)+.5f)*CELL,
                       (float(cellY)+.5f)*CELL};
     if(w.builtWoodWalls.count(woodWallKey(cellX,cellY)))return false;
-    if(sandboxVillageContains(center,45.f))return false;
+    // Village construction is allowed on unoccupied ground too.
     if(game::distanceSquared(center,w.hero.pos)>220.f*220.f)return false;
     // Don't trap the player in a newly created block.
     if(std::abs(center.x-w.hero.pos.x)<27.f &&
