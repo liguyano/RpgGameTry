@@ -10,6 +10,7 @@
 #include "sandbox_pathfinding.h"
 #include "east_battle_map.h"
 #include "footstep_particles.h"
+#include "day_night.h"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -17,7 +18,17 @@
 
 int main() {
     using namespace game;
-    // Shared polymorphic actor interface: villagers and monsters can be
+    // Daylight and night are continuous (including the cycle seam).
+    assert(day_night::darkness(0.f)==0.f);
+    assert(day_night::darkness(25.f)==0.f);
+    assert(day_night::darkness(50.f)==1.f);
+    assert(day_night::darkness(90.f)==1.f);
+    assert(day_night::darkness(120.f)==0.f);
+    assert(day_night::darkness(37.5f)>.45f);
+    assert(day_night::darkness(37.5f)<.55f);
+    assert(day_night::darkness(105.f)>.45f);
+    assert(day_night::darkness(105.f)<.55f);
+        // Shared polymorphic actor interface: villagers and monsters can be
     // handled through Actor while preserving their own movement/AI state.
     rpg::VillagerActor citizen;
     citizen.position={12.f,34.f};
