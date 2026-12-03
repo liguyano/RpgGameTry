@@ -81,11 +81,11 @@ inline const std::array<ObjectBounds,12>& objectBounds(){
         {1007,509,194,190,false},  // shop
         {321,483,212,193,false},   // stone house
         {611,678,212,179,false},   // blue-roof house
-        {800,314,150,163,true},    // oak
-        {504,389,112,140,true},    // deciduous tree
-        {1138,447,120,163,true},   // pine
+        {1120,330,150,163,true},    // oak
+        {175,360,112,140,true},    // deciduous tree
+        {1320,450,120,163,true},   // pine
         {1257,171,153,152,true},   // blossom tree
-        {232,681,125,148,true},    // apple tree
+        {175,681,125,148,true},    // apple tree
         {132,177,152,154,true}     // spreading tree
     }};
     return props;
