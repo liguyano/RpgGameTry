@@ -48,6 +48,8 @@ struct ArrowProjectile {
     float life=2.f;
     float angle=0.f;
     int damage=6;
+    bool embedded=false;    // Wood impacts stay visible until their fade timer ends.
+    bool embeddedInDoor=false;
 };
 
 // Each relative follows a small safe route within the cottage, with pauses and
