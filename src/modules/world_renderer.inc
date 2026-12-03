@@ -600,7 +600,7 @@ bool sandboxGrassOverlapsTree(World& w,float left,float top,float width,float he
 // eight-ROW directional atlas. The slime can travel in all 8 directions;
 // until directional art exists each direction uses the same bounce frames.
 void drawSandboxSlime(SDL_Renderer* r,const World& w,const ArtAssets& art,bool foreground){
-    if(!art.slimeAtlas)return;
+    if(!art.slimeAtlas || w.slimeHp<=0)return;
     if((w.slimePos.y>w.hero.pos.y)!=foreground)return;
     float width=0.f,height=0.f;
     if(!SDL_GetTextureSize(art.slimeAtlas,&width,&height) ||
@@ -623,7 +623,27 @@ void drawSandboxSlime(SDL_Renderer* r,const World& w,const ArtAssets& art,bool f
     const SDL_FRect shadow{x-24.f,y-7.f,48.f,9.f};
     SDL_RenderFillRect(r,&shadow);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
+    if(w.slimeHurtFlash>0.f)
+        SDL_SetTextureColorMod(art.slimeAtlas,255,125,125);
     SDL_RenderTexture(r,art.slimeAtlas,&source,&dest);
+    SDL_SetTextureColorMod(art.slimeAtlas,255,255,255);
+    // Enemy life and windup are visible to the player.
+    SDL_SetRenderDrawColor(r,37,44,31,255);
+    const SDL_FRect hpBack{x-31.f,y-81.f,62.f,7.f};
+    SDL_RenderFillRect(r,&hpBack);
+    SDL_SetRenderDrawColor(r,104,208,79,255);
+    const SDL_FRect hpFill{x-30.f,y-80.f,
+                           60.f*float(w.slimeHp)/45.f,5.f};
+    SDL_RenderFillRect(r,&hpFill);
+    if(w.slimeAttacking){
+        SDL_SetRenderDrawColor(r,237,105,59,255);
+        const SDL_FRect warning{x-24.f,y-86.f,48.f,3.f};
+        SDL_RenderFillRect(r,&warning);
+    }
+    if(w.slimeDamageFloat>0.f)
+        fillText(r,std::to_string(w.slimeLastDamage),int(x)-10,
+                 int(y)-113-int((.65f-w.slimeDamageFloat)*26.f),
+                 2,255,229,144);
     static constexpr const char* directions[8]={
         "UP","UP-RIGHT","RIGHT","DOWN-RIGHT",
         "DOWN","DOWN-LEFT","LEFT","UP-LEFT"
