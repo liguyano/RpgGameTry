@@ -1717,13 +1717,16 @@ void drawWoodWallSprite(SDL_Renderer* r,SDL_Texture* texture,
         count=4;
     }
     if(coveredFront){
-        // Top/front seam is slightly diagonal in the sprite perspective.
-        // Keep the upper face; hide the lower front under the next row.
-        // Clip by y + x/8 <= 21 (not a horizontal rectangular crop).
+        // The next row begins 32px lower, and its transparent beveled
+        // upper corners do not fully cover the previous row immediately.
+        // Keep an overlapping skirt down to the sloped contact edge, so
+        // the lower wall can paint over it without a visible grass gap.
+        // A 21px cutoff used to remove the entire front too early.
+        // Use a perspective-aligned diagonal instead of a flat crop.
         std::array<SDL_FPoint,8> clipped{};
         int out=0;
         auto edgeValue=[](SDL_FPoint point){
-            return point.y+point.x*.125f-21.f;
+            return point.y+point.x*.16f-43.f;
         };
         for(int i=0;i<count;++i){
             const SDL_FPoint a=polygon[i],b=polygon[(i+1)%count];
