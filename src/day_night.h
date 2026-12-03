@@ -2,14 +2,17 @@
 #include <algorithm>
 #include <cmath>
 
-// Smooth lighting cycle for outdoor scenes. All times are game seconds.
-// 0-25: day, 25-50: sunset, 50-90: night, 90-120: sunrise.
+// Smooth outdoor lighting cycle; all values are game seconds.
+// Day lasts 12 minutes, night lasts 24 minutes (36 minutes total).
+// Sunset is the final minute of day; dawn is the final minute of night.
 namespace day_night {
-inline constexpr float CYCLE_SECONDS=120.f;
-inline constexpr float SUNSET_START=25.f;
-inline constexpr float NIGHT_START=50.f;
-inline constexpr float SUNRISE_START=90.f;
-inline constexpr float SUNRISE_END=120.f;
+inline constexpr float DAY_SECONDS=12.f*60.f;
+inline constexpr float NIGHT_SECONDS=24.f*60.f;
+inline constexpr float CYCLE_SECONDS=DAY_SECONDS+NIGHT_SECONDS;
+inline constexpr float SUNSET_START=DAY_SECONDS-60.f;
+inline constexpr float NIGHT_START=DAY_SECONDS;
+inline constexpr float SUNRISE_START=CYCLE_SECONDS-60.f;
+inline constexpr float SUNRISE_END=CYCLE_SECONDS;
 inline float smooth(float t){
     t=std::clamp(t,0.f,1.f);
     return t*t*(3.f-2.f*t);
