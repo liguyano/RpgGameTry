@@ -7,7 +7,6 @@ void goVillage(World& w){
         w.hero.pos={GATE_X,WALL_TOP+48.f};
         spawnNorthGateSlimes(w);
         spawnNorthGateZombies(w);
-    spawnNorthGateShooters(w);
         spawnNorthGateShooters(w);
         w.hero.facing={0.f,-1.f};w.hero.moving=false;
         w.dialogue.clear();updateSandboxCamera(w);return;
@@ -82,6 +81,7 @@ void enterSandbox(World& w){
     w.hero.pos={GATE_X,WALL_TOP+48.f};
     spawnNorthGateSlimes(w);
     spawnNorthGateZombies(w);
+    spawnNorthGateShooters(w);
     w.hero.facing={0.f,-1.f};
     w.hero.moving=false;
     w.dialogue.clear();
