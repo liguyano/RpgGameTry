@@ -285,6 +285,7 @@ int main(int argc,char** argv){
             drawSandbox(renderer,world,art);
             drawSandboxVillageRoads(renderer,world);
             drawSandboxRiver(renderer,world);
+            drawSandboxHill(renderer,world,false);
             // The original village background is not drawn here: use the same
             // procedural meadow as the rest of the open world under its props.
             // Buildings, fountain and NPCs are separate sprite layers.
@@ -435,6 +436,7 @@ int main(int argc,char** argv){
             drawSandboxHighGrass(renderer,world,art,true);
             drawSandboxTrees(renderer,world,art,true);
             drawSandboxWallEnclosure(renderer,world,art,true);
+            drawSandboxHill(renderer,world,true);
             if(world.largeVillage){
                 const float camX=world.hero.pos.x-WIDTH*.5f;
                 const float camY=world.hero.pos.y-HEIGHT*.5f;
