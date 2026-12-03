@@ -1,0 +1,62 @@
+#pragma once
+#include "game_logic.h"
+
+namespace rpg {
+
+// Shared actor contract. Position and facing use world coordinates.
+// Rendering, collision and AI live in dedicated systems, not in this base.
+enum class ActorKind { Villager, Monster };
+class Actor {
+public:
+    virtual ~Actor() = default;
+    virtual ActorKind kind() const noexcept = 0;
+    virtual game::Vec2 location() const noexcept = 0;
+};
+
+// Shared data for family members and roaming townspeople.
+// Existing motion/pathfinding code can keep using position/facing/moving.
+class VillagerActor : public Actor {
+public:
+    game::Vec2 position{};
+    game::Vec2 facing{0.f,1.f};
+    bool moving=false;
+
+    ActorKind kind() const noexcept override;
+    game::Vec2 location() const noexcept override;
+};
+
+// Common damage and health contract for current and future monsters.
+class MonsterActor : public Actor {
+public:
+    game::Vec2 position{};
+    game::Vec2 facing{0.f,1.f};
+    int hp=1;
+
+    ActorKind kind() const noexcept override;
+    game::Vec2 location() const noexcept override;
+    bool alive() const noexcept;
+    // Returns true only when a living monster was hit.
+    virtual bool takeDamage(int amount) noexcept;
+};
+
+// Currently one hostile slime is used as a sandbox combat prototype.
+// Additional monster types can inherit MonsterActor and implement their AI.
+class SlimeActor final : public MonsterActor {
+public:
+    SlimeActor() noexcept;
+
+    int direction=0;
+    float directionTime=0.f;
+    float animationTime=0.f;
+    float attackCooldown=0.f;
+    float attackWindup=0.f;
+    float hurtFlash=0.f;
+    float damageFloat=0.f;
+    float stagger=0.f;
+    int lastDamage=0;
+    bool attacking=false;
+
+    bool takeDamage(int amount) noexcept override;
+};
+
+} // namespace rpg
