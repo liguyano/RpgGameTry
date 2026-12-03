@@ -250,6 +250,54 @@ void drawSandboxRiver(SDL_Renderer* r,const World& w){
     SDL_SetRenderDrawColor(r,255,255,255,255);
 }
 
+// Test courtyard west of the sandbox entrance. These world positions are
+// shared by rendering, vegetation avoidance and player collision.
+constexpr float WALL_LEFT=-370.f,WALL_RIGHT=-34.f;
+constexpr float WALL_TOP=-170.f,WALL_BOTTOM=190.f;
+bool sandboxWallTestArea(float x,float y,float padding=0.f){
+    return x>=WALL_LEFT-padding && x<=WALL_RIGHT+padding &&
+           y>=WALL_TOP-padding && y<=WALL_BOTTOM+padding;
+}
+bool sandboxWallBlocked(Vec2 p,float radius){
+    auto hit=[&](float l,float t,float rr,float b){
+        return p.x+radius>l && p.x-radius<rr &&
+               p.y+radius>t && p.y-radius<b;
+    };
+    constexpr float thick=20.f;
+    return hit(WALL_LEFT-10.f,WALL_TOP-10.f,WALL_RIGHT+10.f,WALL_TOP+10.f) ||
+           hit(WALL_LEFT-10.f,WALL_BOTTOM-10.f,WALL_RIGHT+10.f,WALL_BOTTOM+10.f) ||
+           hit(WALL_LEFT-10.f,WALL_TOP,WALL_LEFT+10.f,WALL_BOTTOM) ||
+           hit(WALL_RIGHT-10.f,WALL_TOP,WALL_RIGHT+10.f,WALL_BOTTOM);
+}
+void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
+                              const ArtAssets& art,bool foreground){
+    if(!art.sandboxWall)return;
+    float texW=0.f,texH=0.f;
+    if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) || texW<=0.f||texH<=0.f)return;
+    const float sx=texW/1774.f,sy=texH/887.f;
+    // Calibrated against the 1774x887 wall.png supplied by the user.
+    const SDL_FRect horizontal{205.f*sx,180.f*sy,448.f*sx,200.f*sy};
+    const SDL_FRect vertical{831.f*sx,28.f*sy,139.f*sx,432.f*sy};
+    const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
+    auto draw=[&](const SDL_FRect& src,float x,float y,float width,float height,float footY){
+        if((footY>w.hero.pos.y)!=foreground)return;
+        const SDL_FRect dst{x-camX,y-camY,width,height};
+        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)return;
+        SDL_RenderTexture(r,art.sandboxWall,&src,&dst);
+    };
+    constexpr float hLen=(WALL_RIGHT-WALL_LEFT)/3.f;
+    constexpr float vLen=(WALL_BOTTOM-WALL_TOP)/3.f;
+    for(int i=0;i<3;i++){
+        const float x=WALL_LEFT+i*hLen;
+        draw(horizontal,x,WALL_TOP-48.f,hLen,52.f,WALL_TOP);
+        draw(horizontal,x,WALL_BOTTOM-48.f,hLen,52.f,WALL_BOTTOM);
+    }
+    for(int i=0;i<3;i++){
+        const float y=WALL_TOP+i*vLen;
+        draw(vertical,WALL_LEFT-22.f,y,44.f,vLen,y+vLen);
+        draw(vertical,WALL_RIGHT-22.f,y,44.f,vLen,y+vLen);
+    }
+}
 // Deterministic procedural oak placement for streamed sandbox terrain.
 bool sandboxTreePosition(World& w,int cellX,int cellY,Vec2& base){
     const uint32_t h=sandboxNoise(cellX,cellY,w.sandboxSeed^0x71EEA11U);
@@ -259,6 +307,7 @@ bool sandboxTreePosition(World& w,int cellX,int cellY,Vec2& base){
     if(sandboxTileAt(w,tx,ty)!=0)return false;
     base={float(tx*SANDBOX_TILE+SANDBOX_TILE/2),float(ty*SANDBOX_TILE+SANDBOX_TILE/2)};
     if(sandboxRiverNear(base.x,base.y-60.f,90.f))return false;
+    if(sandboxWallTestArea(base.x,base.y-50.f,94.f))return false;
     return true;
 }
 uint64_t sandboxTreeKey(int cellX,int cellY){
@@ -791,6 +840,7 @@ void drawSandboxHighGrass(SDL_Renderer* r,World& w,const ArtAssets& art,bool for
         const float baseX=float(tx*SANDBOX_TILE+7+int((h>>9)%19U));
         const float baseY=float(ty*SANDBOX_TILE+13+int((h>>17)%15U));
         if(sandboxRiverNear(baseX,baseY-45.f,67.f))continue;
+        if(sandboxWallTestArea(baseX,baseY-45.f,65.f))continue;
         if((baseY>w.hero.pos.y)!=foreground)continue;
         // Tall, broad cover instead of thin decorative meadow blades.
         const float height=100.f+float((h>>23)%33U);
@@ -824,6 +874,7 @@ void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art){
         const float worldX=float(tx*SANDBOX_TILE+5+int((h>>20)%22U));
         const float worldY=float(ty*SANDBOX_TILE+7+int((h>>25)%18U));
         if(sandboxRiverNear(worldX,worldY-13.f,22.f))continue;
+        if(sandboxWallTestArea(worldX,worldY-13.f,23.f))continue;
         if(sandboxGrassOverlapsTree(const_cast<World&>(w),
                                       worldX-drawW*.5f,worldY-drawH,drawW,drawH))
             continue;
