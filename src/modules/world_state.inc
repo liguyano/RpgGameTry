@@ -235,6 +235,7 @@ struct ArtAssets {
     SDL_Texture* axeSwing=nullptr;
     SDL_Texture* wood=nullptr;
     std::vector<SDL_Texture*> grassTufts;
+    SDL_Texture* highGrass=nullptr;
     SDL_Texture* hero=nullptr;
     SDL_Texture* father=nullptr;
     SDL_Texture* mother=nullptr;
