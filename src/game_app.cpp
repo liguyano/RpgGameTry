@@ -317,6 +317,7 @@ int GameApplication::run(int argc,char** argv){
             drawSandboxTrees(renderer,world,art,false);
             drawSandboxSlime(renderer,world,art,false);
             drawSandboxZombies(renderer,world,art,false);
+            drawSandboxShooters(renderer,world,art,false);
             drawSandboxWallEnclosure(renderer,world,art,false);
             drawSandboxHighGrass(renderer,world,art,false);
         }else if(world.scene==Scene::VILLAGE){
@@ -442,6 +443,8 @@ int GameApplication::run(int argc,char** argv){
             drawSwordSwing(renderer,art,heroScreen,
                            world.hero.facing,world.hero.slashTimer,activeItem);
         drawArrowProjectiles(renderer,art,world.arrows,stepCamera);
+        if(world.scene==Scene::SANDBOX)
+            drawArrowProjectiles(renderer,art,world.enemyArrows,stepCamera);
         if(world.hero.bowCharging)
             drawBowCharge(renderer,art,heroScreen,world.hero.facing,
                           world.hero.bowChargeTimer);
@@ -450,6 +453,7 @@ int GameApplication::run(int argc,char** argv){
             drawSandboxTrees(renderer,world,art,true);
             drawSandboxSlime(renderer,world,art,true);
             drawSandboxZombies(renderer,world,art,true);
+            drawSandboxShooters(renderer,world,art,true);
             drawSandboxWallEnclosure(renderer,world,art,true);
             drawSandboxHill(renderer,world,true);
             if(world.largeVillage){
