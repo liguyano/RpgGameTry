@@ -284,6 +284,23 @@ int main(int argc,char** argv){
         }else if(world.scene==Scene::SANDBOX){
             drawSandbox(renderer,world,art);
             drawSandboxRiver(renderer,world);
+            // Composite the original expanded village into continuous sandbox world.
+            // Keep its native size, buildings, fountain and NPC positions.
+            if(world.largeVillage && art.village){
+                const float camX=world.hero.pos.x-WIDTH*.5f;
+                const float camY=world.hero.pos.y-HEIGHT*.5f;
+                SDL_FRect town{SANDBOX_VILLAGE_X-camX,SANDBOX_VILLAGE_Y-camY,
+                               village::WORLD_W,village::WORLD_H};
+                if(town.x<WIDTH&&town.y<HEIGHT&&town.x+town.w>0&&town.y+town.h>0){
+                    SDL_RenderTexture(renderer,art.village,nullptr,&town);
+                    const Vec2 villageCam{camX-SANDBOX_VILLAGE_X,
+                                          camY-SANDBOX_VILLAGE_Y};
+                    const float localHeroY=world.hero.pos.y-SANDBOX_VILLAGE_Y;
+                    drawVillageProps(renderer,art,villageCam,localHeroY,false);
+                    drawAnimatedFountain(renderer,art,villageCam,localHeroY,world.time,false);
+                    drawVillagePopulation(renderer,art,world,villageCam,false,SANDBOX_VILLAGE_Y);
+                }
+            }
             drawSandboxTrees(renderer,world,art,false);
             drawSandboxWallEnclosure(renderer,world,art,false);
             drawSandboxHighGrass(renderer,world,art,false);
@@ -417,6 +434,19 @@ int main(int argc,char** argv){
             drawSandboxHighGrass(renderer,world,art,true);
             drawSandboxTrees(renderer,world,art,true);
             drawSandboxWallEnclosure(renderer,world,art,true);
+            if(world.largeVillage && art.village){
+                const float camX=world.hero.pos.x-WIDTH*.5f;
+                const float camY=world.hero.pos.y-HEIGHT*.5f;
+                SDL_FRect town{SANDBOX_VILLAGE_X-camX,SANDBOX_VILLAGE_Y-camY,
+                               village::WORLD_W,village::WORLD_H};
+                if(town.x<WIDTH&&town.y<HEIGHT&&town.x+town.w>0&&town.y+town.h>0){
+                    Vec2 villageCam{camX-SANDBOX_VILLAGE_X,camY-SANDBOX_VILLAGE_Y};
+                    const float localHeroY=world.hero.pos.y-SANDBOX_VILLAGE_Y;
+                    drawVillageProps(renderer,art,villageCam,localHeroY,true);
+                    drawAnimatedFountain(renderer,art,villageCam,localHeroY,world.time,true);
+                    drawVillagePopulation(renderer,art,world,villageCam,true,SANDBOX_VILLAGE_Y);
+                }
+            }
         }
         if(world.scene==Scene::SHOP)
             drawShopFurniture(renderer,art,world.hero.pos.y,true);
