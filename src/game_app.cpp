@@ -307,6 +307,7 @@ int GameApplication::run(int argc,char** argv){
             }
             drawSandboxTrees(renderer,world,art,false);
             drawSandboxSlime(renderer,world,art,false);
+            drawSandboxZombies(renderer,world,art,false);
             drawSandboxWallEnclosure(renderer,world,art,false);
             drawSandboxHighGrass(renderer,world,art,false);
         }else if(world.scene==Scene::VILLAGE){
@@ -439,6 +440,7 @@ int GameApplication::run(int argc,char** argv){
             drawSandboxHighGrass(renderer,world,art,true);
             drawSandboxTrees(renderer,world,art,true);
             drawSandboxSlime(renderer,world,art,true);
+            drawSandboxZombies(renderer,world,art,true);
             drawSandboxWallEnclosure(renderer,world,art,true);
             drawSandboxHill(renderer,world,true);
             if(world.largeVillage){
