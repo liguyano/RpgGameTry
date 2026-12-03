@@ -650,7 +650,12 @@ void renderSandboxChunk(SDL_Renderer* r,World& w,int chunkX,int chunkY,int offse
     const int maxX=minX+SANDBOX_CHUNK_TILES-1;
     const int maxY=minY+SANDBOX_CHUNK_TILES-1;
     for(int ty=minY;ty<=maxY;ty++)for(int tx=minX;tx<=maxX;tx++){
-        const uint8_t type=sandboxTileAt(w,tx,ty);
+        // Keep the integrated village floor uniformly meadow-green,
+        // using exactly the open world's procedural grass shader/detail.
+        const float tileWorldX=float(tx*SANDBOX_TILE+SANDBOX_TILE/2);
+        const float tileWorldY=float(ty*SANDBOX_TILE+SANDBOX_TILE/2);
+        const uint8_t type=sandboxVillageContains({tileWorldX,tileWorldY})
+            ?uint8_t(0):sandboxTileAt(w,tx,ty);
         const int px=(tx-minX)*SANDBOX_TILE+offsetX;
         const int py=(ty-minY)*SANDBOX_TILE+offsetY;
 
