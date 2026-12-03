@@ -502,10 +502,7 @@ int GameApplication::run(int argc,char** argv){
         if(world.scene==Scene::SANDBOX ||
            world.scene==Scene::VILLAGE ||
            world.scene==Scene::OUTSKIRTS)
-            drawNightTint(renderer,
-                world.firstOutdoorTime>=0.f
-                    ?world.time-world.firstOutdoorTime+day_night::SUNSET_START
-                    :0.f);
+            drawNightTint(renderer,world.time);
         fillText(renderer,world.skeletalMode?"F4 OLD BONES":"F4 PAPER DOLL",
                  12,HEIGHT-22,2,world.skeletalMode?130:201,
                  world.skeletalMode?239:202,165);
