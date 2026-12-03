@@ -273,29 +273,57 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                               const ArtAssets& art,bool foreground){
     if(!art.sandboxWall)return;
     float texW=0.f,texH=0.f;
-    if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) || texW<=0.f||texH<=0.f)return;
+    if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) ||
+       texW<=0.f || texH<=0.f)return;
     const float sx=texW/1774.f,sy=texH/887.f;
-    // Calibrated against the 1774x887 wall.png supplied by the user.
+    // Separate endpoint stone posts from the stretchable middle of wall.png.
+    // Draw the centre exactly once, so adjoining spans no longer duplicate posts.
     const SDL_FRect horizontal{205.f*sx,180.f*sy,448.f*sx,200.f*sy};
     const SDL_FRect vertical{831.f*sx,28.f*sy,139.f*sx,432.f*sy};
     const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
-    auto draw=[&](const SDL_FRect& src,float x,float y,float width,float height,float footY){
-        if((footY>w.hero.pos.y)!=foreground)return;
+    auto draw=[&](const SDL_FRect& src,float x,float y,float width,float height){
         const SDL_FRect dst{x-camX,y-camY,width,height};
-        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)return;
+        if(dst.x>WIDTH || dst.y>HEIGHT || dst.x+dst.w<0 || dst.y+dst.h<0)return;
         SDL_RenderTexture(r,art.sandboxWall,&src,&dst);
     };
-    constexpr float hLen=(WALL_RIGHT-WALL_LEFT)/3.f;
-    constexpr float vLen=(WALL_BOTTOM-WALL_TOP)/3.f;
-    for(int i=0;i<3;i++){
-        const float x=WALL_LEFT+i*hLen;
-        draw(horizontal,x,WALL_TOP-48.f,hLen,52.f,WALL_TOP);
-        draw(horizontal,x,WALL_BOTTOM-48.f,hLen,52.f,WALL_BOTTOM);
-    }
-    for(int i=0;i<3;i++){
-        const float y=WALL_TOP+i*vLen;
-        draw(vertical,WALL_LEFT-22.f,y,44.f,vLen,y+vLen);
-        draw(vertical,WALL_RIGHT-22.f,y,44.f,vLen,y+vLen);
+    // Stretch only the stone infill. The 27-pixel end posts keep their
+    // width and proportions even when the overall enclosure size changes.
+    auto horizontalWall=[&](float y){
+        const float fullWidth=WALL_RIGHT-WALL_LEFT;
+        constexpr float cap=27.f;
+        const float leftSource=82.f*sx,rightSource=80.f*sx;
+        const SDL_FRect left{horizontal.x,horizontal.y,leftSource,horizontal.h};
+        const SDL_FRect middle{horizontal.x+leftSource,horizontal.y,
+                                horizontal.w-leftSource-rightSource,horizontal.h};
+        const SDL_FRect right{horizontal.x+horizontal.w-rightSource,horizontal.y,
+                               rightSource,horizontal.h};
+        draw(left,WALL_LEFT,y,cap,52.f);
+        draw(middle,WALL_LEFT+cap,y,fullWidth-2.f*cap,52.f);
+        draw(right,WALL_RIGHT-cap,y,cap,52.f);
+    };
+    // The north/south wall is similarly split at its two stone terminals.
+    auto verticalWall=[&](float x){
+        const float fullHeight=WALL_BOTTOM-WALL_TOP;
+        constexpr float cap=34.f;
+        const float topSource=100.f*sy,bottomSource=100.f*sy;
+        const SDL_FRect top{vertical.x,vertical.y,vertical.w,topSource};
+        const SDL_FRect middle{vertical.x,vertical.y+topSource,vertical.w,
+                                vertical.h-topSource-bottomSource};
+        const SDL_FRect bottom{vertical.x,vertical.y+vertical.h-bottomSource,
+                                vertical.w,bottomSource};
+        draw(top,x-22.f,WALL_TOP,44.f,cap);
+        draw(middle,x-22.f,WALL_TOP+cap,44.f,fullHeight-2.f*cap);
+        draw(bottom,x-22.f,WALL_BOTTOM-cap,44.f,cap);
+    };
+    // Maintain the existing depth sorting: northern wall behind the hero,
+    // southern wall in front when the hero stands inside the enclosure.
+    if((WALL_TOP>w.hero.pos.y)==foreground)
+        horizontalWall(WALL_TOP-48.f);
+    if((WALL_BOTTOM>w.hero.pos.y)==foreground)
+        horizontalWall(WALL_BOTTOM-48.f);
+    if((WALL_BOTTOM>w.hero.pos.y)==foreground){
+        verticalWall(WALL_LEFT);
+        verticalWall(WALL_RIGHT);
     }
 }
 // Deterministic procedural oak placement for streamed sandbox terrain.
