@@ -1,5 +1,6 @@
 #pragma once
 #include "game_logic.h"
+#include <array>
 
 namespace rpg {
 
@@ -31,6 +32,12 @@ public:
     game::Vec2 pos{};
     game::Vec2 facing{0.f,1.f};
     int hp=1;
+    // Bounded obstacle route reused between AI updates; no per-frame heap work.
+    std::array<game::Vec2,32> route{};
+    int routeCount=0;
+    int routeIndex=0;
+    float routeCooldown=0.f;
+    game::Vec2 routeTarget{};
 
     ActorKind kind() const noexcept override;
     game::Vec2 location() const noexcept override;
