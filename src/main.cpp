@@ -283,6 +283,7 @@ int main(int argc,char** argv){
             }
         }else if(world.scene==Scene::SANDBOX){
             drawSandbox(renderer,world,art);
+            drawSandboxVillageRoads(renderer,world);
             drawSandboxRiver(renderer,world);
             // The original village background is not drawn here: use the same
             // procedural meadow as the rest of the open world under its props.
