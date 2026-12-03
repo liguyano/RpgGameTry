@@ -31,6 +31,14 @@ int main() {
     assert(slime.lastDamage==7 && slime.hurtFlash>0.f);
     assert(monster.takeDamage(100) && !monster.alive());
     assert(!monster.takeDamage(1));
+    rpg::ZombieActor zombie;
+    const rpg::MonsterActor& zombieAsMonster=zombie;
+    assert(zombieAsMonster.kind()==rpg::ActorKind::Monster);
+    assert(zombie.alive() && zombie.hp==65);
+    assert(zombie.takeDamage(12) && zombie.hp==53);
+    assert(zombie.lastDamage==12 && zombie.hurtFlash>0.f);
+    assert(zombie.takeDamage(100) && !zombie.alive());
+
     assert(distanceSquared({0,0},{3,4}) == 25);
     assert(withinRange({0,0},{3,4},5));
     assert(!withinRange({0,0},{3,4},4));
