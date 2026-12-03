@@ -699,8 +699,8 @@ void drawSandboxShooters(SDL_Renderer* r,const World& w,const ArtAssets& art,
             (d.x<0.f?1:2):(d.y<0.f?3:0);
         const int row=dir+(shooter.aiming?4:0);
         const int frame=shooter.aiming
-            ?(shooter.drawTime>=1.20f?3:
-              std::clamp(int(shooter.drawTime/1.20f*3.f),0,2))
+            ?(shooter.drawTime>=ZOMBIE_SHOOTER_DRAW_TIME?3:
+              std::clamp(int(shooter.drawTime/ZOMBIE_SHOOTER_DRAW_TIME*3.f),0,2))
             :(shooter.moving?int(shooter.animationTime*6.f)%4:0);
         const SDL_FRect src{float(frame)*cellW,float(row)*cellH,cellW,cellH};
         const SDL_FRect dst{x-27.f,y-62.f,54.f,64.f};
@@ -717,7 +717,7 @@ void drawSandboxShooters(SDL_Renderer* r,const World& w,const ArtAssets& art,
         if(shooter.aiming){
             SDL_SetRenderDrawColor(r,234,181,76,255);
             const SDL_FRect gauge{x-23.f,y-73.f,
-                46.f*std::min(shooter.drawTime/1.20f,1.f),2.f};
+                46.f*std::min(shooter.drawTime/ZOMBIE_SHOOTER_DRAW_TIME,1.f),2.f};
             SDL_RenderFillRect(r,&gauge);
         }
         if(shooter.damageFloat>0.f)
