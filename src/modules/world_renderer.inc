@@ -896,6 +896,88 @@ void renderSandboxChunk(SDL_Renderer* r,World& w,int chunkX,int chunkY,int offse
         }
     }
 }
+// Village cobblestone paths are world-space decorations placed on top of
+// procedural grass, not a replacement for the cached ground. All points
+// below are in the original 1536x1024 village illustration coordinates.
+// Routes branch between six house entrances and keep clear of the fountain.
+float sandboxVillageRoadDistance(Vec2 world){
+    if(!sandboxVillageContains(world,35.f))return 1.0e8f;
+    const Vec2 local=sandboxVillageLocal(world);
+    const float ix=local.x/village::SCALE,iy=local.y/village::SCALE;
+    struct Segment {float ax,ay,bx,by;};
+    static constexpr Segment paths[]{
+        {405,344,405,377},    // cottage front
+        {405,377,670,377},    // north lane links cottage and farmhouse
+        {670,349,670,377},    // farmhouse front
+        {670,377,780,491},    // lane around the central green
+        {780,491,850,610},
+        {965,399,965,477},    // tavern front
+        {965,477,912,546},
+        {912,546,850,610},
+        {427,695,427,740},    // stone house front
+        {427,740,561,740},
+        {561,740,658,622},
+        {658,622,850,610},
+        {717,880,717,922},    // blue-roof house front
+        {717,922,885,884},
+        {885,884,978,765},
+        {978,765,850,610},
+        {1104,719,1104,759}, // shop front
+        {1104,759,978,765}
+    };
+    float best=1.0e8f;
+    for(const auto& path:paths){
+        const float dx=path.bx-path.ax,dy=path.by-path.ay;
+        const float denom=dx*dx+dy*dy;
+        const float t=denom>0.f?std::clamp(((ix-path.ax)*dx+(iy-path.ay)*dy)/denom,0.f,1.f):0.f;
+        const float ex=ix-(path.ax+dx*t),ey=iy-(path.ay+dy*t);
+        best=std::min(best,ex*ex+ey*ey);
+    }
+    return std::sqrt(best)*village::SCALE;
+}
+void drawSandboxVillageRoads(SDL_Renderer* r,const World& w){
+    if(!w.largeVillage)return;
+    const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
+    const float left=std::max(camX,SANDBOX_VILLAGE_X);
+    const float right=std::min(camX+WIDTH,SANDBOX_VILLAGE_X+village::WORLD_W);
+    const float top=std::max(camY,SANDBOX_VILLAGE_Y);
+    const float bottom=std::min(camY+HEIGHT,SANDBOX_VILLAGE_Y+village::WORLD_H);
+    if(left>=right||top>=bottom)return;
+    constexpr int stoneSize=8;
+    const int x0=int(std::floor(left/stoneSize))*stoneSize;
+    const int x1=int(std::ceil(right/stoneSize))*stoneSize;
+    const int y0=int(std::floor(top/stoneSize))*stoneSize;
+    const int y1=int(std::ceil(bottom/stoneSize))*stoneSize;
+    for(int y=y0;y<y1;y+=stoneSize)for(int x=x0;x<x1;x+=stoneSize){
+        const uint32_t h=sandboxNoise(x/stoneSize,y/stoneSize,w.sandboxSeed^0xC0BB1EU);
+        const float jitterX=float(int(h&3U)-1),jitterY=float(int((h>>5)&3U)-1);
+        const float wx=float(x)+4.f+jitterX,wy=float(y)+4.f+jitterY;
+        const float distance=sandboxVillageRoadDistance({wx,wy});
+        const float edgeJitter=float(int((h>>11)%7U)-3)*.75f;
+        const float sx=float(x)-camX,sy=float(y)-camY;
+        // Thin compacted-earth margin gives the irregular edge definition.
+        if(distance<24.f+edgeJitter){
+            SDL_FRect gravel{sx,sy,8.1f,8.1f};
+            SDL_SetRenderDrawColor(r,110,97,73,255);
+            SDL_RenderFillRect(r,&gravel);
+        }
+        if(distance>19.f+edgeJitter)continue;
+        // A mostly complete but varied cobblestone surface. Tiny mortar
+        // gaps prevent the road from appearing as a solid gray rectangle.
+        const int shade=int((h>>17)%37U)-18;
+        SDL_SetRenderDrawColor(r,76,69,60,255);
+        SDL_FRect mortar{sx+1.f,sy+1.f,7.f,6.f};
+        SDL_RenderFillRect(r,&mortar);
+        SDL_SetRenderDrawColor(r,Uint8(std::clamp(151+shade,0,255)),
+                               Uint8(std::clamp(141+shade,0,255)),
+                               Uint8(std::clamp(123+shade,0,255)),255);
+        SDL_FRect stone{sx+1.f+float((h>>9)&1U),sy+float((h>>10)&1U),6.f,5.f};
+        SDL_RenderFillRect(r,&stone);
+        SDL_SetRenderDrawColor(r,186,174,151,255);
+        SDL_FRect highlight{stone.x+1.f,stone.y,stone.w-2.f,1.f};
+        SDL_RenderFillRect(r,&highlight);
+    }
+}
 void drawSandboxGrassTufts(SDL_Renderer* r,const World& w,const ArtAssets& art);
 void drawSandbox(SDL_Renderer* r,World& w,const ArtAssets& art){
     (void)art;
