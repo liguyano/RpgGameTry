@@ -678,6 +678,53 @@ void drawSandboxZombies(SDL_Renderer* r,const World& w,const ArtAssets& art,bool
                      1,255,236,160);
     }
 }
+// zombishooter.png: 4 columns x 8 rows; walking down/left/right/up,
+// then aiming down/left/right/up. Never interpolate between direction rows.
+void drawSandboxShooters(SDL_Renderer* r,const World& w,const ArtAssets& art,
+                         bool foreground){
+    if(!art.zombieShooterAtlas)return;
+    float sheetW=0.f,sheetH=0.f;
+    if(!SDL_GetTextureSize(art.zombieShooterAtlas,&sheetW,&sheetH) ||
+       sheetW<4.f || sheetH<8.f)return;
+    const float cellW=sheetW/4.f,cellH=sheetH/8.f;
+    const float camX=w.hero.pos.x-WIDTH*.5f;
+    const float camY=w.hero.pos.y-HEIGHT*.5f;
+    for(const auto& shooter:w.shooters){
+        if(!shooter.alive())continue;
+        if((shooter.pos.y>w.hero.pos.y)!=foreground)continue;
+        const float x=shooter.pos.x-camX,y=shooter.pos.y-camY;
+        if(x<-80.f || x>WIDTH+80.f || y<-90.f || y>HEIGHT+85.f)continue;
+        const Vec2 d=shooter.facing;
+        const int dir=std::abs(d.x)>std::abs(d.y)?
+            (d.x<0.f?1:2):(d.y<0.f?3:0);
+        const int row=dir+(shooter.aiming?4:0);
+        const int frame=shooter.aiming
+            ?(shooter.drawTime>=1.20f?3:
+              std::clamp(int(shooter.drawTime/1.20f*3.f),0,2))
+            :(shooter.moving?int(shooter.animationTime*6.f)%4:0);
+        const SDL_FRect src{float(frame)*cellW,float(row)*cellH,cellW,cellH};
+        const SDL_FRect dst{x-27.f,y-62.f,54.f,64.f};
+        if(shooter.hurtFlash>0.f)
+            SDL_SetTextureColorMod(art.zombieShooterAtlas,255,133,133);
+        SDL_RenderTexture(r,art.zombieShooterAtlas,&src,&dst);
+        SDL_SetTextureColorMod(art.zombieShooterAtlas,255,255,255);
+        SDL_SetRenderDrawColor(r,38,42,37,255);
+        const SDL_FRect bg{x-24.f,y-69.f,48.f,5.f};
+        SDL_RenderFillRect(r,&bg);
+        SDL_SetRenderDrawColor(r,192,132,57,255);
+        const SDL_FRect hp{x-23.f,y-68.f,46.f*float(shooter.hp)/55.f,3.f};
+        SDL_RenderFillRect(r,&hp);
+        if(shooter.aiming){
+            SDL_SetRenderDrawColor(r,234,181,76,255);
+            const SDL_FRect gauge{x-23.f,y-73.f,
+                46.f*std::min(shooter.drawTime/1.20f,1.f),2.f};
+            SDL_RenderFillRect(r,&gauge);
+        }
+        if(shooter.damageFloat>0.f)
+            fillText(r,std::to_string(shooter.lastDamage),int(x)-8,
+                     int(y)-86,1,255,236,160);
+    }
+}
 void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foreground){
     if(!art.oakTree)return;
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
