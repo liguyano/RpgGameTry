@@ -30,6 +30,13 @@ int main() {
     assert(day_night::darkness(1410.f)>.45f);
     assert(day_night::darkness(1410.f)<.55f);
     assert(day_night::darkness(1440.f+30.f)==0.f);
+    assert(day_night::isNight(0.f)==false);
+    assert(day_night::isNight(719.9f)==false);
+    assert(day_night::isNight(720.f)==true);
+    assert(day_night::isNight(1380.f)==true);
+    assert(day_night::isNight(1439.9f)==true);
+    assert(day_night::isNight(1440.f)==false);
+    assert(day_night::isNight(1440.f+720.f)==true);
         // Shared polymorphic actor interface: villagers and monsters can be
     // handled through Actor while preserving their own movement/AI state.
     rpg::VillagerActor citizen;
