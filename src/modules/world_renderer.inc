@@ -185,8 +185,11 @@ void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foregro
         const SandboxTreeState* state=it==w.sandboxTreeStates.end()?nullptr:&it->second;
         if(state && state->felled && state->shakeTimer<=0.f)continue;
         const bool shaking=state && state->shakeTimer>0.f && art.oakTreeShake && shakeCellW>0.f;
-        // All trees are rendered behind the player so their grass base never covers the hero.
-        (void)foreground;
+        // Sort by the trunk's ground contact point. A trunk closer to the
+        // camera than the hero is drawn in the foreground, so its canopy
+        // naturally hides the character when they walk behind the tree.
+        const bool treeInFront=(base.y-12.f)>w.hero.pos.y;
+        if(treeInFront!=foreground)continue;
 
         // A small positional sway makes the hit obvious even if a frame in
         // the shake sheet has nearly identical foliage to its neighbour.
@@ -634,8 +637,9 @@ void drawSandboxHighGrass(SDL_Renderer* r,World& w,const ArtAssets& art,bool for
         const float baseX=float(tx*SANDBOX_TILE+7+int((h>>9)%19U));
         const float baseY=float(ty*SANDBOX_TILE+13+int((h>>17)%15U));
         if((baseY>w.hero.pos.y)!=foreground)continue;
-        const float height=49.f+float((h>>23)%16U);
-        const float width=height*aspect;
+        // Tall, broad cover instead of thin decorative meadow blades.
+        const float height=100.f+float((h>>23)%33U);
+        const float width=height*aspect*1.3f;
         const SDL_FRect dst{baseX-camX-width*.5f,baseY-camY-height,width,height};
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)continue;
         SDL_RenderTexture(r,art.highGrass,nullptr,&dst);
