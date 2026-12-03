@@ -1742,7 +1742,9 @@ void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
     const Vec2 base{float(cellX*32+16),float(cellY*32+32)};
     SDL_SetTextureColorMod(art.woodWall,allowed?153:255,allowed?255:99,allowed?159:99);
     SDL_SetTextureAlphaMod(art.woodWall,185);
-    drawWoodWallSprite(r,art.woodWall,base,camera);
+    const bool coveredFront=w.builtWoodWalls.count(woodWallKey(cellX,cellY+1))!=0;
+    const bool coveredRight=w.builtWoodWalls.count(woodWallKey(cellX+1,cellY))!=0;
+    drawWoodWallSprite(r,art.woodWall,base,camera,coveredFront,coveredRight);
     SDL_SetTextureColorMod(art.woodWall,255,255,255);
     SDL_SetTextureAlphaMod(art.woodWall,255);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
