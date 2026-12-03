@@ -161,7 +161,7 @@ void attack(World& w){
             ?activeItem:0;
         const int dealt=equipment::hitDamage(equipment::attack(activeLoadout),
                                             equipment::ENEMY_DEFENSE);
-        e.hp=game::damage(e.hp,dealt);
+        e.takeDamage(dealt);
         e.damageNumber=dealt;
         e.floatDamage=.58f;
         e.flash=.24f;
@@ -319,7 +319,7 @@ void updateArrows(World& w,float dt){
                 for(auto& enemy:w.enemies){
                     if(enemy.hp<=0 ||
                        game::distanceSquared(it->pos,enemy.pos)>24.f*24.f)continue;
-                    enemy.hp=game::damage(enemy.hp,it->damage);
+                    enemy.takeDamage(it->damage);
                     enemy.damageNumber=it->damage;
                     enemy.floatDamage=.58f;
                     enemy.flash=.24f;
