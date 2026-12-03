@@ -184,16 +184,18 @@ void attack(World& w){
 }
 void releaseAttack(World& w){
     if(!w.hero.bowCharging)return;
+    // Releasing before the bow is fully drawn cancels the shot.
+    const bool fullyDrawn=w.hero.bowChargeTimer>=BOW_FULL_CHARGE_TIME;
     w.hero.bowCharging=false;
-    const float charge=std::clamp(w.hero.bowChargeTimer/0.55f,0.25f,1.f);
     w.hero.bowChargeTimer=0.f;
-    const Vec2 direction=normalized(w.hero.facing);
     w.hero.mouseAimActive=false;
+    if(!fullyDrawn)return;
+    const Vec2 direction=normalized(w.hero.facing);
     ArrowProjectile arrow;
     arrow.pos={w.hero.pos.x+direction.x*28.f,
                w.hero.pos.y-22.f+direction.y*28.f};
-    arrow.velocity={direction.x*(390.f+110.f*charge),
-                    direction.y*(390.f+110.f*charge)};
+    arrow.velocity={direction.x*500.f,
+                    direction.y*500.f};
     arrow.life=1.9f;
     arrow.angle=std::atan2(direction.y,direction.x);
     auto loadout=w.equipped;
@@ -752,7 +754,8 @@ void update(World& w,const bool* keys,float dt){
         updateVillagerMotion(w.villagers,player,dt);
     }
     w.hero.slashTimer=std::max(0.f,w.hero.slashTimer-dt);
-    if(w.hero.bowCharging)w.hero.bowChargeTimer=std::min(.55f,w.hero.bowChargeTimer+dt);
+    if(w.hero.bowCharging)
+        w.hero.bowChargeTimer=std::min(BOW_FULL_CHARGE_TIME,w.hero.bowChargeTimer+dt);
     updateArrows(w,dt);
     w.hero.moving=false;
     w.hero.hurtTimer=std::max(0.f,w.hero.hurtTimer-dt);
