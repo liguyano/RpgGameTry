@@ -873,6 +873,11 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.axeSwing=loadArt(renderer,"axe_wave.png");
     result.wood=loadArt(renderer,"wood.png");
     result.slimeAtlas=loadArt(renderer,"slam.png");
+    result.zombieAtlas=loadArt(renderer,"zombi.png");
+    if(result.zombieAtlas){
+        SDL_SetTextureBlendMode(result.zombieAtlas,SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(result.zombieAtlas,SDL_SCALEMODE_NEAREST);
+    }else std::cerr<<"zombi.png missing: zombie sprites disabled\n";
     if(result.slimeAtlas){
         SDL_SetTextureBlendMode(result.slimeAtlas,SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(result.slimeAtlas,SDL_SCALEMODE_NEAREST);
@@ -948,6 +953,7 @@ void destroyArtAssets(ArtAssets& art){
     if(art.sandboxWall)SDL_DestroyTexture(art.sandboxWall);
     if(art.sandboxDoor)SDL_DestroyTexture(art.sandboxDoor);
     if(art.slimeAtlas)SDL_DestroyTexture(art.slimeAtlas);
+    if(art.zombieAtlas)SDL_DestroyTexture(art.zombieAtlas);
     for(SDL_Texture* t:{art.home,art.village,art.outskirts,art.oakTree,
                        art.oakTreeShake,art.axeSwing,art.wood,art.hero,art.father,art.mother,art.lily})
         if(t)SDL_DestroyTexture(t);
