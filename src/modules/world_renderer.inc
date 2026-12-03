@@ -1681,6 +1681,53 @@ void drawFootstepParticles(SDL_Renderer* renderer,
     }
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
 }
+// Render each 32px-grid wooden cube using a cropped transparent wall.png.
+// The feet align with the grid cell; front pieces are rendered after hero.
+void drawWoodWallSprite(SDL_Renderer* r,SDL_Texture* texture,
+                        Vec2 world,Vec2 camera){
+    if(!texture)return;
+    float tw=0.f,th=0.f;
+    if(!SDL_GetTextureSize(texture,&tw,&th)||tw<=0.f||th<=0.f)return;
+    // wall.png contains generous transparent margins around a single cube.
+    const SDL_FRect src{tw*.18f,th*.17f,tw*.61f,th*.66f};
+    const SDL_FRect dst{world.x-camera.x-24.f,
+                        world.y-camera.y-55.f,48.f,55.f};
+    SDL_RenderTexture(r,texture,&src,&dst);
+}
+void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
+                        const ArtAssets& art,bool foreground){
+    if(w.scene!=Scene::SANDBOX || !art.woodWall)return;
+    const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
+    for(uint64_t key:w.builtWoodWalls){
+        const int cx=int(int32_t(uint32_t(key>>32)));
+        const int cy=int(int32_t(uint32_t(key)));
+        const Vec2 base{float(cx*32+16),float(cy*32+32)};
+        if((base.y>w.hero.pos.y)!=foreground)continue;
+        const float sx=base.x-camera.x,sy=base.y-camera.y;
+        if(sx<-70.f||sx>WIDTH+70.f||sy<-70.f||sy>HEIGHT+90.f)continue;
+        drawWoodWallSprite(r,art.woodWall,base,camera);
+    }
+}
+void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
+                                  const ArtAssets& art){
+    if(w.scene!=Scene::SANDBOX || !w.buildingWoodWall || !art.woodWall)return;
+    const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
+    const int cellX=int(std::floor((w.inventoryMouseX+camera.x)/32.f));
+    const int cellY=int(std::floor((w.inventoryMouseY+camera.y)/32.f));
+    const bool allowed=canPlaceWoodWall(w,cellX,cellY) && woodInBag(w)>0;
+    const Vec2 base{float(cellX*32+16),float(cellY*32+32)};
+    SDL_SetTextureColorMod(art.woodWall,allowed?153:255,allowed?255:99,allowed?159:99);
+    SDL_SetTextureAlphaMod(art.woodWall,185);
+    drawWoodWallSprite(r,art.woodWall,base,camera);
+    SDL_SetTextureColorMod(art.woodWall,255,255,255);
+    SDL_SetTextureAlphaMod(art.woodWall,255);
+    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(r,allowed?75:231,allowed?219:65,allowed?87:65,220);
+    const SDL_FRect cell{float(cellX*32)-camera.x,
+                         float(cellY*32)-camera.y,32.f,32.f};
+    SDL_RenderRect(r,&cell);
+    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
+}
 void drawHud(SDL_Renderer* r,const World& w){
     // Persistent health bar is drawn separately in all scenes.
     fillText(r,"KNIGHT OF ASHVALE",23,14,2,231,202,135);
