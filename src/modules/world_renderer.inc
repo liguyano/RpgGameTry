@@ -275,56 +275,39 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     float texW=0.f,texH=0.f;
     if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) ||
        texW<=0.f || texH<=0.f)return;
+    // wall.png contains three independent pieces in its lower row:
+    // a freestanding post, a horizontal masonry infill, and a vertical infill.
+    // The top row is the older combined artwork and is intentionally unused.
     const float sx=texW/1774.f,sy=texH/887.f;
-    // Separate endpoint stone posts from the stretchable middle of wall.png.
-    // Draw the centre exactly once, so adjoining spans no longer duplicate posts.
-    const SDL_FRect horizontal{205.f*sx,180.f*sy,448.f*sx,200.f*sy};
-    const SDL_FRect vertical{831.f*sx,28.f*sy,139.f*sx,432.f*sy};
+    const SDL_FRect post{474.f*sx,545.f*sy,148.f*sx,282.f*sy};
+    const SDL_FRect horizontal{740.f*sx,593.f*sy,310.f*sx,205.f*sy};
+    const SDL_FRect vertical{1162.f*sx,544.f*sy,131.f*sx,289.f*sy};
     const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
+    constexpr float postW=43.f,postH=75.f;
+    constexpr float horizontalH=52.f,verticalW=34.f;
     auto draw=[&](const SDL_FRect& src,float x,float y,float width,float height){
         const SDL_FRect dst{x-camX,y-camY,width,height};
-        if(dst.x>WIDTH || dst.y>HEIGHT || dst.x+dst.w<0 || dst.y+dst.h<0)return;
+        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)return;
         SDL_RenderTexture(r,art.sandboxWall,&src,&dst);
     };
-    // Stretch only the stone infill. The 27-pixel end posts keep their
-    // width and proportions even when the overall enclosure size changes.
-    auto horizontalWall=[&](float y){
-        const float fullWidth=WALL_RIGHT-WALL_LEFT;
-        constexpr float cap=27.f;
-        const float leftSource=82.f*sx,rightSource=80.f*sx;
-        const SDL_FRect left{horizontal.x,horizontal.y,leftSource,horizontal.h};
-        const SDL_FRect middle{horizontal.x+leftSource,horizontal.y,
-                                horizontal.w-leftSource-rightSource,horizontal.h};
-        const SDL_FRect right{horizontal.x+horizontal.w-rightSource,horizontal.y,
-                               rightSource,horizontal.h};
-        draw(left,WALL_LEFT,y,cap,52.f);
-        draw(middle,WALL_LEFT+cap,y,fullWidth-2.f*cap,52.f);
-        draw(right,WALL_RIGHT-cap,y,cap,52.f);
+    auto wallSide=[&](float y){
+        if((y>w.hero.pos.y)!=foreground)return;
+        // Exactly one continuous wall body, with separate terminal posts.
+        const float left=WALL_LEFT+postW*.5f;
+        const float right=WALL_RIGHT-postW*.5f;
+        draw(horizontal,left,y-horizontalH,right-left,horizontalH);
+        draw(post,WALL_LEFT-postW*.5f,y-postH,postW,postH);
+        draw(post,WALL_RIGHT-postW*.5f,y-postH,postW,postH);
     };
-    // The north/south wall is similarly split at its two stone terminals.
-    auto verticalWall=[&](float x){
-        const float fullHeight=WALL_BOTTOM-WALL_TOP;
-        constexpr float cap=34.f;
-        const float topSource=100.f*sy,bottomSource=100.f*sy;
-        const SDL_FRect top{vertical.x,vertical.y,vertical.w,topSource};
-        const SDL_FRect middle{vertical.x,vertical.y+topSource,vertical.w,
-                                vertical.h-topSource-bottomSource};
-        const SDL_FRect bottom{vertical.x,vertical.y+vertical.h-bottomSource,
-                                vertical.w,bottomSource};
-        draw(top,x-22.f,WALL_TOP,44.f,cap);
-        draw(middle,x-22.f,WALL_TOP+cap,44.f,fullHeight-2.f*cap);
-        draw(bottom,x-22.f,WALL_BOTTOM-cap,44.f,cap);
-    };
-    // Maintain the existing depth sorting: northern wall behind the hero,
-    // southern wall in front when the hero stands inside the enclosure.
-    if((WALL_TOP>w.hero.pos.y)==foreground)
-        horizontalWall(WALL_TOP-48.f);
-    if((WALL_BOTTOM>w.hero.pos.y)==foreground)
-        horizontalWall(WALL_BOTTOM-48.f);
-    if((WALL_BOTTOM>w.hero.pos.y)==foreground){
-        verticalWall(WALL_LEFT);
-        verticalWall(WALL_RIGHT);
-    }
+    wallSide(WALL_TOP);
+    wallSide(WALL_BOTTOM);
+    // Vertical sections join the four corner posts, never repeating them.
+    // Keep a little overlap beneath each post so no gaps appear at joins.
+    const float verticalY=WALL_TOP+postH*.20f;
+    const float verticalHeight=WALL_BOTTOM-WALL_TOP-postH*.20f;
+    if((WALL_BOTTOM>w.hero.pos.y)!=foreground)return;
+    draw(vertical,WALL_LEFT-verticalW*.5f,verticalY,verticalW,verticalHeight);
+    draw(vertical,WALL_RIGHT-verticalW*.5f,verticalY,verticalW,verticalHeight);
 }
 // Deterministic procedural oak placement for streamed sandbox terrain.
 bool sandboxTreePosition(World& w,int cellX,int cellY,Vec2& base){
