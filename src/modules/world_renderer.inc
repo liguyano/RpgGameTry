@@ -596,6 +596,41 @@ bool sandboxGrassOverlapsTree(World& w,float left,float top,float width,float he
         }
     return false;
 }
+// The supplied slam.png is an eight-FRAME horizontal bounce strip, not an
+// eight-ROW directional atlas. The slime can travel in all 8 directions;
+// until directional art exists each direction uses the same bounce frames.
+void drawSandboxSlime(SDL_Renderer* r,const World& w,const ArtAssets& art,bool foreground){
+    if(!art.slimeAtlas)return;
+    if((w.slimePos.y>w.hero.pos.y)!=foreground)return;
+    float width=0.f,height=0.f;
+    if(!SDL_GetTextureSize(art.slimeAtlas,&width,&height) ||
+       width<8.f || height<1.f)return;
+    const float camX=w.hero.pos.x-WIDTH*.5f;
+    const float camY=w.hero.pos.y-HEIGHT*.5f;
+    const float x=w.slimePos.x-camX,y=w.slimePos.y-camY;
+    if(x<-100.f || x>WIDTH+100.f || y<-120.f || y>HEIGHT+80.f)return;
+    constexpr int FRAMES=8;
+    const int frame=int(w.slimeAnimTime*10.f)%FRAMES;
+    const float cellWidth=width/float(FRAMES);
+    // The sheet has generous transparent padding above/below each frame.
+    // Crop vertically so the on-screen slime is readable at RPG scale.
+    const SDL_FRect source{float(frame)*cellWidth,height*.36f,
+                           cellWidth,height*.31f};
+    const SDL_FRect dest{x-37.f,y-70.f,74.f,76.f};
+    // Soft ground shadow conveys foot position independent of bounce pose.
+    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(r,20,49,24,105);
+    const SDL_FRect shadow{x-24.f,y-7.f,48.f,9.f};
+    SDL_RenderFillRect(r,&shadow);
+    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
+    SDL_RenderTexture(r,art.slimeAtlas,&source,&dest);
+    static constexpr const char* directions[8]={
+        "UP","UP-RIGHT","RIGHT","DOWN-RIGHT",
+        "DOWN","DOWN-LEFT","LEFT","UP-LEFT"
+    };
+    fillText(r,directions[w.slimeDirection%8],int(x)-45,int(y)-91,
+             1,243,246,194);
+}
 void drawSandboxTrees(SDL_Renderer* r,World& w,const ArtAssets& art,bool foreground){
     if(!art.oakTree)return;
     const float camX=w.hero.pos.x-WIDTH/2.f,camY=w.hero.pos.y-HEIGHT/2.f;
