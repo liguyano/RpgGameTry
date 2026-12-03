@@ -275,9 +275,8 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     float texW=0.f,texH=0.f;
     if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) ||
        texW<=0.f || texH<=0.f)return;
-    // wall.png contains three independent pieces in its lower row:
-    // a freestanding post, a horizontal masonry infill, and a vertical infill.
-    // The top row is the older combined artwork and is intentionally unused.
+    // wall.png: three separate pieces on the lower row. Never stretch
+    // their masonry pattern: repeat whole segments and crop the last one.
     const float sx=texW/1774.f,sy=texH/887.f;
     const SDL_FRect post{474.f*sx,545.f*sy,148.f*sx,282.f*sy};
     const SDL_FRect horizontal{740.f*sx,593.f*sy,310.f*sx,205.f*sy};
@@ -286,28 +285,57 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     constexpr float postW=43.f,postH=75.f;
     constexpr float horizontalH=52.f,verticalW=34.f;
     auto draw=[&](const SDL_FRect& src,float x,float y,float width,float height){
+        if(width<=0.f || height<=0.f || src.w<=0.f || src.h<=0.f)return;
         const SDL_FRect dst{x-camX,y-camY,width,height};
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)return;
         SDL_RenderTexture(r,art.sandboxWall,&src,&dst);
     };
+    // Tiles retain the original source aspect ratio at the chosen wall height
+    // or width. The final tile is clipped in source and destination space.
+    auto horizontalTiles=[&](float left,float right,float top){
+        const float naturalWidth=horizontal.w/horizontal.h*horizontalH;
+        float x=left;
+        while(x<right-.01f){
+            const float segment=std::min(naturalWidth,right-x);
+            SDL_FRect src=horizontal;
+            src.w*=segment/naturalWidth;
+            draw(src,x,top,segment,horizontalH);
+            x+=segment;
+        }
+    };
+    auto verticalTiles=[&](float x,float top,float bottom){
+        const float naturalHeight=vertical.h/vertical.w*verticalW;
+        float y=top;
+        while(y<bottom-.01f){
+            const float segment=std::min(naturalHeight,bottom-y);
+            SDL_FRect src=vertical;
+            src.h*=segment/naturalHeight;
+            draw(src,x,y,verticalW,segment);
+            y+=segment;
+        }
+    };
     auto wallSide=[&](float y){
         if((y>w.hero.pos.y)!=foreground)return;
-        // Exactly one continuous wall body, with separate terminal posts.
         const float left=WALL_LEFT+postW*.5f;
         const float right=WALL_RIGHT-postW*.5f;
-        draw(horizontal,left,y-horizontalH,right-left,horizontalH);
-        draw(post,WALL_LEFT-postW*.5f,y-postH,postW,postH);
-        draw(post,WALL_RIGHT-postW*.5f,y-postH,postW,postH);
+        horizontalTiles(left,right,y-horizontalH);
     };
     wallSide(WALL_TOP);
     wallSide(WALL_BOTTOM);
-    // Vertical sections join the four corner posts, never repeating them.
-    // Keep a little overlap beneath each post so no gaps appear at joins.
-    const float verticalY=WALL_TOP+postH*.20f;
-    const float verticalHeight=WALL_BOTTOM-WALL_TOP-postH*.20f;
-    if((WALL_BOTTOM>w.hero.pos.y)!=foreground)return;
-    draw(vertical,WALL_LEFT-verticalW*.5f,verticalY,verticalW,verticalHeight);
-    draw(vertical,WALL_RIGHT-verticalW*.5f,verticalY,verticalW,verticalHeight);
+    // The vertical pieces are also repeated at fixed size, not elongated.
+    // Corner posts cover the ends so wall joins look intentional.
+    if((WALL_BOTTOM>w.hero.pos.y)==foreground){
+        const float top=WALL_TOP-postH*.14f;
+        const float bottom=WALL_BOTTOM-postH*.14f;
+        verticalTiles(WALL_LEFT-verticalW*.5f,top,bottom);
+        verticalTiles(WALL_RIGHT-verticalW*.5f,top,bottom);
+    }
+    // Four corner posts stay the same size and are drawn over wall seams.
+    for(float y : {WALL_TOP,WALL_BOTTOM}){
+        if((y>w.hero.pos.y)!=foreground)continue;
+        draw(post,WALL_LEFT-postW*.5f,y-postH,postW,postH);
+        draw(post,WALL_RIGHT-postW*.5f,y-postH,postW,postH);
+    }
 }
 // Deterministic procedural oak placement for streamed sandbox terrain.
 bool sandboxTreePosition(World& w,int cellX,int cellY,Vec2& base){
