@@ -1684,20 +1684,33 @@ void drawFootstepParticles(SDL_Renderer* renderer,
 // Render each 32px-grid wooden cube using a cropped transparent wall.png.
 // The feet align with the grid cell; front pieces are rendered after hero.
 void drawWoodWallSprite(SDL_Renderer* r,SDL_Texture* texture,
-                        Vec2 world,Vec2 camera){
+                        Vec2 world,Vec2 camera,
+                        bool coveredFront=false,bool coveredRight=false){
     if(!texture)return;
     float tw=0.f,th=0.f;
     if(!SDL_GetTextureSize(texture,&tw,&th)||tw<=0.f||th<=0.f)return;
-    // wall.png contains generous transparent margins around a single cube.
-    const SDL_FRect src{tw*.18f,th*.17f,tw*.61f,th*.66f};
+    // The cube projects to 48x55px, although its floor cell is 32x32px.
+    // An adjacent block below occludes the lower 23px of the rear cube;
+    // an adjacent block on the right occludes its rightmost 16px.
+    // Crop both source AND destination so the texture is not stretched.
+    constexpr float fullW=48.f,fullH=55.f;
+    const float visibleW=coveredRight?32.f:fullW;
+    const float visibleH=coveredFront?32.f:fullH;
+    const SDL_FRect src{tw*.18f,th*.17f,
+                        tw*.61f*(visibleW/fullW),
+                        th*.66f*(visibleH/fullH)};
     const SDL_FRect dst{world.x-camera.x-24.f,
-                        world.y-camera.y-55.f,48.f,55.f};
+                        world.y-camera.y-55.f,visibleW,visibleH};
     SDL_RenderTexture(r,texture,&src,&dst);
 }
 void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
                         const ArtAssets& art,bool foreground){
     if(w.scene!=Scene::SANDBOX || !art.woodWall)return;
     const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
+    // Hash-set iteration is unordered. Back-to-front order keeps adjacent
+    // cube tops and edges visually consistent, regardless of placement order.
+    std::vector<std::pair<int,int>> visible;
+    visible.reserve(w.builtWoodWalls.size());
     for(uint64_t key:w.builtWoodWalls){
         const int cx=int(int32_t(uint32_t(key>>32)));
         const int cy=int(int32_t(uint32_t(key)));
@@ -1705,7 +1718,18 @@ void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
         if((base.y>w.hero.pos.y)!=foreground)continue;
         const float sx=base.x-camera.x,sy=base.y-camera.y;
         if(sx<-70.f||sx>WIDTH+70.f||sy<-70.f||sy>HEIGHT+90.f)continue;
-        drawWoodWallSprite(r,art.woodWall,base,camera);
+        visible.emplace_back(cx,cy);
+    }
+    std::sort(visible.begin(),visible.end(),
+              [](const auto& a,const auto& b){
+                  return a.second==b.second?a.first<b.first:
+                                             a.second<b.second;
+              });
+    for(const auto& [cx,cy]:visible){
+        const bool coveredFront=w.builtWoodWalls.count(woodWallKey(cx,cy+1))!=0;
+        const bool coveredRight=w.builtWoodWalls.count(woodWallKey(cx+1,cy))!=0;
+        const Vec2 base{float(cx*32+16),float(cy*32+32)};
+        drawWoodWallSprite(r,art.woodWall,base,camera,coveredFront,coveredRight);
     }
 }
 void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
