@@ -382,10 +382,26 @@ void update(World& w,const bool* keys,float dt){
             east_map::move(w.hero.pos,{dir.x*PLAYER_SPEED,dir.y*PLAYER_SPEED},
                            dt,10.f);
         }else if(w.scene==Scene::SANDBOX){
+            // River and tree collision are checked separately on both axes,
+            // allowing the hero to slide along curved banks and obstacles.
+            // Check the hero's foot footprint instead of the visible sprite.
+            auto riverBlocked=[](Vec2 feet)->bool{
+                constexpr float bodyRadius=9.f;
+                for(float dy : {-bodyRadius,0.f,bodyRadius}){
+                    const float yy=feet.y+dy;
+                    const float center=sandboxRiverCenter(yy);
+                    const float half=sandboxRiverHalfWidth(yy);
+                    if(feet.x+bodyRadius>center-half &&
+                       feet.x-bodyRadius<center+half)return true;
+                }
+                return false;
+            };
             Vec2 next{w.hero.pos.x+dir.x*PLAYER_SPEED*dt,w.hero.pos.y};
-            if(!sandboxTreeBlocked(w,next,11.f))w.hero.pos.x=next.x;
+            if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next))
+                w.hero.pos.x=next.x;
             next={w.hero.pos.x,w.hero.pos.y+dir.y*PLAYER_SPEED*dt};
-            if(!sandboxTreeBlocked(w,next,11.f))w.hero.pos.y=next.y;
+            if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next))
+                w.hero.pos.y=next.y;
             updateSandboxCamera(w);
         }else{
             if(w.largeVillage)village::move(w.hero.pos,{dir.x*PLAYER_SPEED,dir.y*PLAYER_SPEED},dt,8);
