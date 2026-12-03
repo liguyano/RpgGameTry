@@ -707,6 +707,7 @@ bool sandboxShooterClearShot(World& w,Vec2 origin,Vec2 target){
 void updateSandboxShooters(World& w,float dt){
     if(w.scene!=Scene::SANDBOX)return;
     constexpr float FULL_DRAW=1.20f;
+    constexpr float FIRE_AFTER=1.35f; // hold the fully drawn pose briefly
     for(size_t i=0;i<w.shooters.size();++i){
         auto& shooter=w.shooters[i];
         if(!shooter.alive())continue;
@@ -731,8 +732,8 @@ void updateSandboxShooters(World& w,float dt){
                 shooter.drawTime=0.f;
                 continue;
             }
-            shooter.drawTime=std::min(FULL_DRAW,shooter.drawTime+dt);
-            if(shooter.drawTime>=FULL_DRAW){
+            shooter.drawTime=std::min(FIRE_AFTER,shooter.drawTime+dt);
+            if(shooter.drawTime>=FIRE_AFTER){
                 const Vec2 arrowDirection=combat::toward(shooter.pos,w.hero.pos);
                 ArrowProjectile arrow;
                 arrow.pos={shooter.pos.x+arrowDirection.x*24.f,
