@@ -1737,7 +1737,8 @@ void woodWallLine(SDL_Renderer* r,float x0,float y0,float x1,float y1,
 void drawProceduralWoodWall(SDL_Renderer* r,Vec2 world,Vec2 camera,
                             bool coveredFront,bool coveredRight,
                             Uint8 alpha=255){
-    constexpr float size=32.f,wallHeight=23.f,side=7.f;
+    // A wider visible right face emphasizes wall thickness (was 7px).
+    constexpr float size=32.f,wallHeight=23.f,side=14.f;
     const float x=world.x-camera.x-16.f;
     const float y=world.y-camera.y-size-wallHeight;
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
