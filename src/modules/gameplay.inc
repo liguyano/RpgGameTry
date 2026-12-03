@@ -97,12 +97,29 @@ bool canPlaceWoodWall(World& w,int cellX,int cellY){
     // Don't trap the player in a newly created block.
     if(std::abs(center.x-w.hero.pos.x)<27.f &&
        std::abs(center.y-w.hero.pos.y)<27.f)return false;
-    if(sandboxSlimeWorldBlocked(w,center,center))return false;
-    // A whole 32px cell must be clear, not only its center.
+    // Placement must ignore neighboring *built* walls: adjacent grid
+    // cells are meant to connect seamlessly. Character movement still uses
+    // sandboxWallBlocked(), which includes all constructed wall collisions.
+    auto terrainBlocked=[&](Vec2 p,float radius){
+        if(sandboxEnclosureBlocked(w,p,radius) ||
+           sandboxTreeBlocked(w,p,radius) ||
+           sandboxHillBlocked(center,p,radius) ||
+           sandboxRiverNear(p.x,p.y,radius+5.f))return true;
+        if(sandboxVillageContains(p)){
+            const Vec2 local=sandboxVillageLocal(p);
+            for(const auto& shape:village::obstacles())
+                if(village::inPolygon(local,shape,radius))return true;
+            if(village::fountainBlocked(local,radius))return true;
+        }
+        return false;
+    };
+    if(terrainBlocked(center,10.f))return false;
+    // Sample inside the target cell, not across adjacent cells. This
+    // avoids falsely marking a valid connecting wall placement as blocked.
     for(const Vec2 sample : {Vec2{-12.f,-12.f},Vec2{12.f,-12.f},
                              Vec2{-12.f,12.f},Vec2{12.f,12.f}}){
-        const Vec2 p{center.x+sample.x,center.y+sample.y};
-        if(sandboxSlimeWorldBlocked(w,center,p))return false;
+        if(terrainBlocked({center.x+sample.x,center.y+sample.y},3.f))
+            return false;
     }
     for(const auto& e:w.slimes)
         if(e.alive() && std::abs(e.pos.x-center.x)<29.f &&
