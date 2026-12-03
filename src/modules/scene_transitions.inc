@@ -1,6 +1,12 @@
 // scene_transitions.inc — implementation fragment; included inside main.cpp's anonymous namespace.
 // Keep the relative include order when refactoring dependencies.
 void goVillage(World& w){
+    if(w.largeVillage){
+        w.scene=Scene::SANDBOX;
+        w.hero.pos=sandboxVillageWorld(village::pos(405.f,385.f));
+        w.hero.facing={0.f,1.f};w.hero.moving=false;
+        w.dialogue.clear();updateSandboxCamera(w);return;
+    }
     w.scene=Scene::VILLAGE;
     w.hero.pos=w.largeVillage?village::pos(405.f,385.f):Vec2{400.f,315.f};
     w.hero.facing={0.f,1.f};
@@ -8,6 +14,7 @@ void goVillage(World& w){
     w.dialogue.clear();
 }
 void enterHome(World& w){
+    w.returnToIntegratedVillage=(w.scene==Scene::SANDBOX); 
     w.scene=Scene::HOME;
     w.hero.pos={480.f,HEIGHT-155.f};
     w.hero.facing={0.f,-1.f};
@@ -17,6 +24,7 @@ void enterHome(World& w){
 // The shop is an optional side activity; leave story quest progress unchanged.
 inline const Vec2 SHOP_VILLAGE_ENTRY=village::pos(1104.f,731.f);
 void enterShop(World& w){
+    w.returnToIntegratedVillage=(w.scene==Scene::SANDBOX);
     w.scene=Scene::SHOP;
     w.shopMenu=false;
     w.shopFeedback.clear();
@@ -26,6 +34,13 @@ void enterShop(World& w){
     w.dialogue.clear();
 }
 void exitShop(World& w){
+    if(w.returnToIntegratedVillage){
+        w.scene=Scene::SANDBOX;
+        w.hero.pos=sandboxVillageWorld(village::pos(1104.f,745.f));
+        w.hero.facing={0.f,1.f};w.hero.moving=false;
+        w.shopMenu=false;w.shopFeedback.clear();w.dialogue.clear();
+        updateSandboxCamera(w);return;
+    }
     w.scene=Scene::VILLAGE;
     w.shopMenu=false;
     w.shopFeedback.clear();
@@ -103,6 +118,10 @@ void interact(World& w){
         if(shop::nearMerchant(w.hero.pos)){w.shopMenu=true;return;}
         return;
     }
+    if(w.scene==Scene::SANDBOX && w.largeVillage &&
+       withinRange(w.hero.pos,sandboxVillageWorld(SHOP_VILLAGE_ENTRY),75.f)){
+        enterShop(w);return;
+    }
     if(w.scene==Scene::VILLAGE &&
        withinRange(w.hero.pos,w.largeVillage?SHOP_VILLAGE_ENTRY:Vec2{670.f,425.f},75.f)){
         enterShop(w);return;
@@ -159,7 +178,8 @@ void interact(World& w){
             showDialogue(w,FAMILY[size_t(i)].name,"BE SAFE OUT THERE, ELIAN.");return;
         }
     }
-    if(w.scene==Scene::VILLAGE){
+    if(w.scene==Scene::VILLAGE ||
+       (w.scene==Scene::SANDBOX && w.largeVillage && sandboxVillageContains(w.hero.pos))){
         if(w.largeVillage){
             constexpr std::array<const char*,VILLAGER_COUNT> names{{
                 "FARMER","VILLAGER","YOUNG TRAVELER","VILLAGE GIRL",
@@ -176,12 +196,14 @@ void interact(World& w){
                 "DID YOU HEAR THE FOUNTAIN? IT NEVER STOPS FLOWING."
             }};
             for(int i=0;i<VILLAGER_COUNT;i++)
-                if(withinRange(w.hero.pos,w.villagers[size_t(i)].position,65.f)){
+                if(withinRange(w.hero.pos,
+                    w.scene==Scene::SANDBOX?sandboxVillageWorld(w.villagers[size_t(i)].position):w.villagers[size_t(i)].position,65.f)){
                     showDialogue(w,names[size_t(i)],lines[size_t(i)]);
                     return;
                 }
         }
-        for(int i=0;i<3;i++)if(withinRange(w.hero.pos,npcPosition(w,i),75)){
+        for(int i=0;i<3;i++)if(withinRange(w.hero.pos,
+            w.scene==Scene::SANDBOX?sandboxVillageWorld(npcPosition(w,i)):npcPosition(w,i),75)){
             showDialogue(w,VILLAGERS[size_t(i)].name,"MAY THE ROAD BE KIND TO YOU.");return;
         }
     }
