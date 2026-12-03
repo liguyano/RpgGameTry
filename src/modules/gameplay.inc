@@ -761,6 +761,16 @@ void updateOutdoorSpawns(World& w){
         return;
     }
     if(w.time<w.spawnTimer)return;
+    // Remove defeated enemies only at spawn checks, not on every frame.
+    // Prevent long play sessions from growing the actor vectors indefinitely.
+    auto discardDead=[](auto& group){
+        group.erase(std::remove_if(group.begin(),group.end(),
+                                  [](const auto& monster){return !monster.alive();}),
+                    group.end());
+    };
+    discardDead(w.slimes);
+    discardDead(w.zombies);
+    discardDead(w.shooters);
     // Hash-based variation makes arrivals occasional rather than synchronized.
     const uint32_t roll=sandboxNoise(int(w.time/10.f),
                                       int(w.spawnSerial),w.sandboxSeed^0xDADAU);
