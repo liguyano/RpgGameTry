@@ -63,8 +63,9 @@ bool damageSandboxZombie(World& w,rpg::ZombieActor& zombie,int amount){
 }
 // One common collision test for slime pathing, based on the current map.
 bool sandboxSlimeWorldBlocked(World& w,Vec2 from,Vec2 p){
-    if(p.x<GATE_X-260.f || p.x>GATE_X+260.f ||
-       p.y<WALL_TOP-310.f || p.y>WALL_TOP+135.f)return true;
+    // Never apply an invisible north-gate patrol rectangle here.
+    // Monsters can explore the same open world as the player; only
+    // physical scenery (walls, rivers, trees and cliffs) blocks movement.
     if(sandboxWallBlocked(w,p,17.f) ||
        sandboxTreeBlocked(w,p,17.f) ||
        sandboxHillBlocked(from,p,17.f) ||
@@ -495,7 +496,7 @@ void updateSandboxSlime(World& w,float dt){
         slime.stagger=std::max(0.f,slime.stagger-dt);
         slime.contactDamageTimer=std::max(0.f,slime.contactDamageTimer-dt);
         const float distance=std::sqrt(game::distanceSquared(slime.pos,w.hero.pos));
-        const bool alert=distance<250.f;
+        const bool alert=distance<520.f;
         const Vec2 toward=combat::toward(slime.pos,w.hero.pos);
         if(slime.stagger>0.f){
             slime.hopHeight=0.f;
@@ -568,8 +569,15 @@ void updateSandboxSlime(World& w,float dt){
             return true;
         };
         if(!tryMove(direction)){
-            if(!tryMove({direction.x,0.f}))
-                tryMove({0.f,direction.y});
+            // A corner or tree may block the straight line; attempt
+            // both axis slides and gentle perpendicular detours.
+            const Vec2 side{-direction.y,direction.x};
+            if(!tryMove({direction.x,0.f}) &&
+               !tryMove({0.f,direction.y}) &&
+               !tryMove(normalized({direction.x+side.x*.7f,
+                                    direction.y+side.y*.7f})))
+                tryMove(normalized({direction.x-side.x*.7f,
+                                    direction.y-side.y*.7f}));
         }
         const float angle=std::atan2(direction.y,direction.x);
         slime.direction=(int(std::lround((angle+1.5707963f)/
@@ -611,7 +619,7 @@ void updateSandboxZombies(World& w,float dt){
             zombie.attackCooldown=1.35f;
             if(w.hero.hp<=0)w.lost=true;
         }
-        if(distance>290.f || distance<30.f)continue;
+        if(distance>520.f || distance<30.f)continue;
         zombie.facing=toward;
         const float speed=48.f;
         auto advance=[&](Vec2 dir){
@@ -622,7 +630,13 @@ void updateSandboxZombies(World& w,float dt){
             zombie.pos=next;return true;
         };
         if(!advance(toward)){
-            if(!advance({toward.x,0.f}))advance({0.f,toward.y});
+            const Vec2 side{-toward.y,toward.x};
+            if(!advance({toward.x,0.f}) &&
+               !advance({0.f,toward.y}) &&
+               !advance(normalized({toward.x+side.x*.75f,
+                                    toward.y+side.y*.75f})))
+                advance(normalized({toward.x-side.x*.75f,
+                                    toward.y-side.y*.75f}));
         }
     }
 }
