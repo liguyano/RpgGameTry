@@ -415,12 +415,22 @@ void update(World& w,const bool* keys,float dt){
             Vec2 next{w.hero.pos.x+dir.x*PLAYER_SPEED*dt,w.hero.pos.y};
             if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next) &&
                !sandboxWallBlocked(w,next,11.f) &&
-               !(sandboxVillageContains(next) && village::blocked(sandboxVillageLocal(next),11.f)))
+               !(sandboxVillageContains(next) &&
+                 sandboxVillageLocal(next).x>24.f &&
+                 sandboxVillageLocal(next).y>24.f &&
+                 sandboxVillageLocal(next).x<village::WORLD_W-24.f &&
+                 sandboxVillageLocal(next).y<village::WORLD_H-24.f &&
+                 village::blocked(sandboxVillageLocal(next),11.f)))
                 w.hero.pos.x=next.x;
             next={w.hero.pos.x,w.hero.pos.y+dir.y*PLAYER_SPEED*dt};
             if(!sandboxTreeBlocked(w,next,11.f) && !riverBlocked(next) &&
                !sandboxWallBlocked(w,next,11.f) &&
-               !(sandboxVillageContains(next) && village::blocked(sandboxVillageLocal(next),11.f)))
+               !(sandboxVillageContains(next) &&
+                 sandboxVillageLocal(next).x>24.f &&
+                 sandboxVillageLocal(next).y>24.f &&
+                 sandboxVillageLocal(next).x<village::WORLD_W-24.f &&
+                 sandboxVillageLocal(next).y<village::WORLD_H-24.f &&
+                 village::blocked(sandboxVillageLocal(next),11.f)))
                 w.hero.pos.y=next.y;
             updateSandboxCamera(w);
         }else{
@@ -462,6 +472,11 @@ void update(World& w,const bool* keys,float dt){
                 enterSandbox(w);
                 return;
             }
+        }
+        if(w.scene==Scene::SANDBOX && w.largeVillage && dir.y<-.30f &&
+           withinRange(w.hero.pos,
+                       sandboxVillageWorld(village::pos(405.f,362.f)),44.f)){
+            enterHome(w);return;
         }
         if(w.scene==Scene::SHOP && dir.y>0.30f && shop::nearDoor(w.hero.pos)){
             exitShop(w);
