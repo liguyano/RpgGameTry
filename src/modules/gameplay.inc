@@ -61,6 +61,12 @@ bool damageSandboxZombie(World& w,rpg::ZombieActor& zombie,int amount){
     if(!zombie.alive())++w.hero.kills;
     return true;
 }
+bool damageSandboxShooter(World& w,rpg::ZombieShooterActor& shooter,int amount){
+    if(w.scene!=Scene::SANDBOX || !shooter.alive() || amount<=0)return false;
+    shooter.takeDamage(amount);
+    if(!shooter.alive())++w.hero.kills;
+    return true;
+}
 // One common collision test for slime pathing, based on the current map.
 bool sandboxSlimeWorldBlocked(World& w,Vec2 from,Vec2 p){
     // Never apply an invisible north-gate patrol rectangle here.
@@ -158,6 +164,10 @@ void attack(World& w){
             if(zombie.alive() &&
                combat::swordHits(w.hero.pos,w.hero.facing,zombie.pos))
                 damageSandboxZombie(w,zombie,dealt);
+        for(auto& shooter:w.shooters)
+            if(shooter.alive() &&
+               combat::swordHits(w.hero.pos,w.hero.facing,shooter.pos))
+                damageSandboxShooter(w,shooter,dealt);
         return;
     }
     if(w.scene!=Scene::OUTSKIRTS || w.story<9)return;
@@ -332,6 +342,13 @@ void updateArrows(World& w,float dt){
                        game::distanceSquared(it->pos,zombie.pos)>=25.f*25.f)
                         continue;
                     damageSandboxZombie(w,zombie,it->damage);
+                    hitEnemy=true;remove=true;break;
+                }
+                if(!remove)for(auto& shooter:w.shooters){
+                    if(!shooter.alive() ||
+                       game::distanceSquared(it->pos,shooter.pos)>=25.f*25.f)
+                        continue;
+                    damageSandboxShooter(w,shooter,it->damage);
                     hitEnemy=true;remove=true;break;
                 }
                 if(remove)break;
@@ -647,11 +664,162 @@ void updateSandboxZombies(World& w,float dt){
         }
     }
 }
+// Spawn a few ranged zombies outside the north gate on navigable ground.
+void spawnNorthGateShooters(World& w){
+    w.shooters.clear();
+    static constexpr Vec2 offsets[]={
+        {-150.f,-265.f},{176.f,-265.f},{-25.f,-335.f}
+    };
+    for(const Vec2 offset:offsets){
+        rpg::ZombieShooterActor shooter;
+        const Vec2 desired{GATE_X+offset.x,WALL_TOP+offset.y};
+        shooter.pos=desired;
+        if(sandboxSlimeWorldBlocked(w,desired,desired)){
+            bool placed=false;
+            for(int ring=1;ring<=12 && !placed;++ring)
+                for(int side=0;side<8;++side){
+                    const float angle=float(side)*.78539816f;
+                    const Vec2 candidate{desired.x+std::cos(angle)*float(ring)*24.f,
+                                         desired.y+std::sin(angle)*float(ring)*24.f};
+                    if(!sandboxSlimeWorldBlocked(w,candidate,candidate)){
+                        shooter.pos=candidate;placed=true;break;
+                    }
+                }
+            if(!placed)continue;
+        }
+        w.shooters.push_back(shooter);
+    }
+}
+// Test the entire sightline before beginning to draw the bow.
+// Arrows will also perform this test during flight if anything changes.
+bool sandboxShooterClearShot(World& w,Vec2 origin,Vec2 target){
+    const Vec2 delta{target.x-origin.x,target.y-origin.y};
+    const float distance=std::sqrt(delta.x*delta.x+delta.y*delta.y);
+    const int steps=std::max(1,int(std::ceil(distance/12.f)));
+    for(int i=1;i<steps;i++){
+        const float t=float(i)/float(steps);
+        const Vec2 p{origin.x+delta.x*t,origin.y+delta.y*t};
+        if(arrowBlockedByWorld(w,p) ||
+           sandboxHillBlocked(origin,p,2.5f))return false;
+    }
+    return true;
+}
+void updateSandboxShooters(World& w,float dt){
+    if(w.scene!=Scene::SANDBOX)return;
+    constexpr float FULL_DRAW=1.20f;
+    for(size_t i=0;i<w.shooters.size();++i){
+        auto& shooter=w.shooters[i];
+        if(!shooter.alive())continue;
+        shooter.cooldown=std::max(0.f,shooter.cooldown-dt);
+        shooter.hurtFlash=std::max(0.f,shooter.hurtFlash-dt);
+        shooter.damageFloat=std::max(0.f,shooter.damageFloat-dt);
+        shooter.stagger=std::max(0.f,shooter.stagger-dt);
+        const Vec2 toward=combat::toward(shooter.pos,w.hero.pos);
+        const float distance=std::sqrt(game::distanceSquared(shooter.pos,w.hero.pos));
+        shooter.moving=false;
+        if(shooter.stagger>0.f){shooter.aiming=false;shooter.drawTime=0.f;continue;}
+        if(distance>550.f){
+            shooter.aiming=false;shooter.drawTime=0.f;continue;
+        }
+        // Face the target while preparing the arrow.
+        if(distance>1.f)shooter.facing=toward;
+        const bool inRange=distance>=120.f && distance<=315.f;
+        const bool clear=inRange && sandboxShooterClearShot(w,shooter.pos,w.hero.pos);
+        if(shooter.aiming){
+            if(!clear){
+                shooter.aiming=false;
+                shooter.drawTime=0.f;
+                continue;
+            }
+            shooter.drawTime=std::min(FULL_DRAW,shooter.drawTime+dt);
+            if(shooter.drawTime>=FULL_DRAW){
+                const Vec2 arrowDirection=combat::toward(shooter.pos,w.hero.pos);
+                ArrowProjectile arrow;
+                arrow.pos={shooter.pos.x+arrowDirection.x*24.f,
+                           shooter.pos.y+arrowDirection.y*24.f};
+                arrow.velocity={arrowDirection.x*310.f,arrowDirection.y*310.f};
+                arrow.life=1.75f;
+                arrow.angle=std::atan2(arrowDirection.y,arrowDirection.x);
+                arrow.damage=9;
+                w.enemyArrows.push_back(arrow);
+                shooter.aiming=false;
+                shooter.drawTime=0.f;
+                shooter.cooldown=1.35f;
+            }
+            continue;
+        }
+        if(clear && shooter.cooldown<=0.f){
+            shooter.aiming=true;
+            shooter.drawTime=0.f;
+            continue;
+        }
+        // Keep some range. Retreat if approached; otherwise advance only
+        // until there is an unobstructed firing position.
+        Vec2 movement{};
+        if(distance<135.f)movement={-toward.x,-toward.y};
+        else if(distance>295.f || (!clear && shooter.cooldown<=0.f)){
+            const Vec2 slot=sandbox_ai::approachSlot(w.hero.pos,i,w.shooters.size(),
+                                                     215.f,.65f);
+            movement=normalized({slot.x-shooter.pos.x,slot.y-shooter.pos.y});
+        }
+        if((movement.x==0.f && movement.y==0.f) || (clear && distance>=135.f))
+            continue;
+        const float speed=46.f;
+        auto advance=[&](Vec2 dir){
+            if(dir.x==0.f && dir.y==0.f)return false;
+            const Vec2 next{shooter.pos.x+dir.x*speed*dt,
+                            shooter.pos.y+dir.y*speed*dt};
+            if(sandboxSlimeWorldBlocked(w,shooter.pos,next))return false;
+            shooter.pos=next;shooter.moving=true;return true;
+        };
+        if(!advance(movement)){
+            const Vec2 side{-movement.y,movement.x};
+            if(!advance({movement.x,0.f}) && !advance({0.f,movement.y}) &&
+               !advance(normalized({movement.x+side.x*.8f,movement.y+side.y*.8f})))
+                advance(normalized({movement.x-side.x*.8f,movement.y-side.y*.8f}));
+        }
+        if(shooter.moving)shooter.animationTime+=dt;
+    }
+}
+void updateEnemyArrows(World& w,float dt){
+    if(w.scene!=Scene::SANDBOX){w.enemyArrows.clear();return;}
+    for(auto it=w.enemyArrows.begin();it!=w.enemyArrows.end();){
+        it->life-=dt;
+        bool remove=it->life<=0.f;
+        if(!remove){
+            const float speed=std::sqrt(it->velocity.x*it->velocity.x+
+                                        it->velocity.y*it->velocity.y);
+            const int steps=std::max(1,int(std::ceil(speed*dt/4.f)));
+            for(int step=0;step<steps && !remove;++step){
+                const Vec2 next{it->pos.x+it->velocity.x*dt/float(steps),
+                                it->pos.y+it->velocity.y*dt/float(steps)};
+                if(arrowBlockedByWorld(w,next) ||
+                   sandboxHillBlocked(it->pos,next,2.5f)){
+                    remove=true;break;
+                }
+                it->pos=next;
+                if(game::distanceSquared(it->pos,w.hero.pos)<16.f*16.f){
+                    if(w.hero.hurtTimer<=0.f){
+                        w.hero.hp=game::damage(w.hero.hp,equipment::hitDamage(
+                            it->damage,equipment::defense(w.equipped)));
+                        w.hero.hurtTimer=combat::HERO_INVULNERABILITY;
+                        if(w.hero.hp<=0)w.lost=true;
+                    }
+                    remove=true;break;
+                }
+            }
+        }
+        if(remove)it=w.enemyArrows.erase(it);
+        else ++it;
+    }
+}
 void update(World& w,const bool* keys,float dt){
     if(w.won||w.lost) return;
     w.time+=dt;
     updateSandboxSlime(w,dt);
     updateSandboxZombies(w,dt);
+    updateSandboxShooters(w,dt);
+    updateEnemyArrows(w,dt);
     // Cap stale gameplay terrain without doing a map scan every frame.
     // A scene reset leaves all persistent tree and drop state untouched.
     if(w.scene==Scene::SANDBOX){
@@ -701,6 +869,11 @@ void update(World& w,const bool* keys,float dt){
                        game::distanceSquared(w.hero.pos,zombie.pos)<75.f*75.f &&
                        combat::swordHits(w.hero.pos,w.hero.facing,zombie.pos))
                         landed=damageSandboxZombie(w,zombie,dealt) || landed;
+                for(auto& shooter:w.shooters)
+                    if(shooter.alive() &&
+                       game::distanceSquared(w.hero.pos,shooter.pos)<75.f*75.f &&
+                       combat::swordHits(w.hero.pos,w.hero.facing,shooter.pos))
+                        landed=damageSandboxShooter(w,shooter,dealt) || landed;
             }
             if(w.axeHasTarget && w.scene==Scene::SANDBOX){
                 Vec2 base{};
