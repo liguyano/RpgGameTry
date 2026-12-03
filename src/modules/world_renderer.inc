@@ -270,6 +270,107 @@ Vec2 sandboxVillageLocal(Vec2 world){
 Vec2 sandboxVillageWorld(Vec2 local){
     return {local.x+SANDBOX_VILLAGE_X,local.y+SANDBOX_VILLAGE_Y};
 }
+// Experimental two-level hill north of the sandbox spawn. The raised top
+// and the walking ramp share a precise footprint with movement collision.
+constexpr float HILL_LEFT=116.f,HILL_RIGHT=385.f;
+constexpr float HILL_NORTH=-382.f,HILL_SOUTH=-116.f;
+constexpr float HILL_RAMP_LEFT=216.f,HILL_RAMP_RIGHT=286.f;
+constexpr float HILL_RAMP_END=22.f;
+bool sandboxHillOnTop(Vec2 p){
+    return p.x>=HILL_LEFT && p.x<=HILL_RIGHT &&
+           p.y>=HILL_NORTH && p.y<=HILL_SOUTH;
+}
+bool sandboxHillArea(Vec2 p,float margin=0.f){
+    return (p.x>=HILL_LEFT-margin && p.x<=HILL_RIGHT+margin &&
+            p.y>=HILL_NORTH-margin && p.y<=HILL_SOUTH+50.f+margin) ||
+           (p.x>=HILL_RAMP_LEFT-margin && p.x<=HILL_RAMP_RIGHT+margin &&
+            p.y>=HILL_SOUTH && p.y<=HILL_RAMP_END+margin);
+}
+bool sandboxHillBlocked(Vec2 from,Vec2 to,float radius){
+    const bool onTop=sandboxHillOnTop(from);
+    const bool nextTop=sandboxHillOnTop(to);
+    // The south-facing earthen ramp is the only route between levels.
+    const bool onRamp=to.x>=HILL_RAMP_LEFT+radius &&
+                      to.x<=HILL_RAMP_RIGHT-radius &&
+                      from.x>=HILL_RAMP_LEFT+radius &&
+                      from.x<=HILL_RAMP_RIGHT-radius &&
+                      from.y>=HILL_SOUTH-radius-8.f &&
+                      to.y>=HILL_SOUTH-radius-8.f;
+    if(onTop!=nextTop && !onRamp)return true;
+    // Keep the body away from cliff edges, except at the ramp opening.
+    if(nextTop && !onRamp &&
+       (to.x<HILL_LEFT+radius || to.x>HILL_RIGHT-radius ||
+        to.y<HILL_NORTH+radius || to.y>HILL_SOUTH-radius))
+        return true;
+    return false;
+}
+// Top surface and ramp are laid over the normal procedural terrain. The
+// steep rocky south face is depth-sorted against the hero separately.
+void drawSandboxHill(SDL_Renderer* r,const World& w,bool foreground){
+    const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
+    if(HILL_RIGHT+50.f<camX || HILL_LEFT-40.f>camX+WIDTH ||
+       HILL_RAMP_END+35.f<camY || HILL_NORTH-35.f>camY+HEIGHT)return;
+    constexpr int pixel=8;
+    auto tile=[&](float x,float y,float width,float height,
+                  Uint8 red,Uint8 green,Uint8 blue){
+        SDL_SetRenderDrawColor(r,red,green,blue,255);
+        SDL_FRect dst{x-camX,y-camY,width,height};
+        SDL_RenderFillRect(r,&dst);
+    };
+    if(!foreground){
+        // Soft dark outline suggests the raised earth on all three sides.
+        tile(HILL_LEFT-8.f,HILL_NORTH-8.f,HILL_RIGHT-HILL_LEFT+16.f,
+             HILL_SOUTH-HILL_NORTH+18.f,53,91,35);
+        // Upper grass uses the same 8px mottled pixel-art vocabulary as
+        // the generated meadow, but with warmer/drier highland shades.
+        for(int y=int(HILL_NORTH);y<int(HILL_SOUTH);y+=pixel)
+            for(int x=int(HILL_LEFT);x<int(HILL_RIGHT);x+=pixel){
+                const uint32_t n=sandboxNoise(x/8,y/8,w.sandboxSeed^0x7A11U);
+                const int shade=int(n%31U)-15;
+                tile(float(x),float(y),8.f,8.f,
+                     Uint8(std::clamp(94+shade/3,0,255)),
+                     Uint8(std::clamp(155+shade,0,255)),
+                     Uint8(std::clamp(59+shade/3,0,255)));
+                if((n&15U)==0U)
+                    tile(float(x+2),float(y+2),2.f,3.f,67,121,46);
+            }
+        // Exposed rock strata and a shadow at the foot of the escarpment.
+        for(int x=int(HILL_LEFT);x<int(HILL_RIGHT);x+=pixel){
+            if(x>=int(HILL_RAMP_LEFT) && x<int(HILL_RAMP_RIGHT))continue;
+            const int shade=int(sandboxNoise(x/8,-7,w.sandboxSeed)%31U)-15;
+            tile(float(x),HILL_SOUTH,8.f,9.f,
+                 Uint8(157+shade/3),Uint8(137+shade/3),Uint8(101+shade/3));
+            tile(float(x),HILL_SOUTH+9.f,8.f,17.f,
+                 Uint8(116+shade/3),Uint8(103+shade/3),Uint8(83+shade/3));
+            tile(float(x),HILL_SOUTH+26.f,8.f,13.f,
+                 Uint8(78+shade/3),Uint8(77+shade/3),Uint8(64+shade/3));
+            if((x/8)%3==0)tile(float(x+2),HILL_SOUTH+12.f,2.f,13.f,89,84,67);
+            tile(float(x),HILL_SOUTH+39.f,8.f,5.f,51,85,37);
+        }
+        // A visible climbable graded ramp, edged with small stones.
+        for(int y=int(HILL_SOUTH);y<int(HILL_RAMP_END);y+=pixel)
+            for(int x=int(HILL_RAMP_LEFT);x<int(HILL_RAMP_RIGHT);x+=pixel){
+                const uint32_t n=sandboxNoise(x/8,y/8,w.sandboxSeed^0xEA71U);
+                const int shade=int(n%25U)-12;
+                tile(float(x),float(y),8.f,8.f,
+                     Uint8(146+shade),Uint8(124+shade),Uint8(88+shade/2));
+                if((n&3U)==0U)tile(float(x+1),float(y+2),5.f,2.f,178,157,113);
+            }
+        for(int y=int(HILL_SOUTH);y<int(HILL_RAMP_END);y+=16){
+            tile(HILL_RAMP_LEFT-7.f,float(y),6.f,9.f,108,106,81);
+            tile(HILL_RAMP_RIGHT+1.f,float(y),6.f,9.f,108,106,81);
+        }
+        tile(HILL_RAMP_LEFT,HILL_SOUTH-4.f,HILL_RAMP_RIGHT-HILL_RAMP_LEFT,4.f,179,161,115);
+    }else if(w.hero.pos.y<=HILL_SOUTH+35.f){
+        // Raised foreground lip occludes the lower part of a character
+        // standing near the cliff on top, not a character below it.
+        for(int x=int(HILL_LEFT);x<int(HILL_RIGHT);x+=pixel){
+            if(x>=int(HILL_RAMP_LEFT) && x<int(HILL_RAMP_RIGHT))continue;
+            tile(float(x),HILL_SOUTH,8.f,8.f,155,140,102);
+            tile(float(x),HILL_SOUTH+8.f,8.f,17.f,111,100,79);
+        }
+    }
+}
 bool sandboxWallTestArea(float x,float y,float padding=0.f){
     return x>=WALL_LEFT-padding && x<=WALL_RIGHT+padding &&
            y>=WALL_TOP-padding && y<=WALL_BOTTOM+padding;
@@ -445,6 +546,7 @@ bool sandboxTreePosition(World& w,int cellX,int cellY,Vec2& base){
     base={float(tx*SANDBOX_TILE+SANDBOX_TILE/2),float(ty*SANDBOX_TILE+SANDBOX_TILE/2)};
     if(sandboxRiverNear(base.x,base.y-60.f,90.f))return false;
     if(sandboxWallTestArea(base.x,base.y-50.f,94.f))return false;
+    if(sandboxHillArea(base,120.f))return false;
     return true;
 }
 uint64_t sandboxTreeKey(int cellX,int cellY){
