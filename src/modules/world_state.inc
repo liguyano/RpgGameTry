@@ -228,7 +228,10 @@ struct World {
     std::vector<ArrowProjectile> enemyArrows;
     bool won=false, lost=false;
     float time=0;
-    float spawnTimer=0;
+    float spawnTimer=0; // next world-time monster spawn, not a per-frame timer
+    uint32_t spawnSerial=0;
+    bool spawnInitialized=false;
+    bool spawnNight=false;
     int wave=0;
 };
 
