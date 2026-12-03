@@ -73,9 +73,11 @@ void spawnTestEnemies(World& w){
 }
 void enterSandbox(World& w){
     w.scene=Scene::SANDBOX;
-    // Spawn just beyond the village's eastern exit; the camera centers here.
-    w.hero.pos={SANDBOX_TILE*2.f,0.f};
-    w.hero.facing={1.f,0.f};
+    // Hill test spawn: begin directly in front of the south-facing ramp.
+    // Its climbable entrance is x=216..286, y=22; standing at y=58
+    // places the ramp and cliff clearly on screen without clipping into them.
+    w.hero.pos={(HILL_RAMP_LEFT+HILL_RAMP_RIGHT)*.5f,HILL_RAMP_END+36.f};
+    w.hero.facing={0.f,-1.f};
     w.hero.moving=false;
     w.dialogue.clear();
     w.enemies.clear();
