@@ -115,10 +115,11 @@ int GameApplication::run(int argc,char** argv){
             if(ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN &&
                ev.button.button==SDL_BUTTON_RIGHT){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
-                if(world.buildingWoodWall){
-                    world.buildingWoodWall=false;
+                if(world.craftingOpen){
+                    world.craftingOpen=false;
                     continue;
                 }
+                if(world.inventoryOpen)continue;
                 if(!world.inventoryOpen){
                     if(world.won && world.scene==Scene::OUTSKIRTS){
                         returnToVillage(world);
@@ -138,9 +139,13 @@ int GameApplication::run(int argc,char** argv){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
                 world.inventoryMouseX=float(ev.button.x);
                 world.inventoryMouseY=float(ev.button.y);
-                if(world.inventoryOpen)world.inventoryMouseHeld=true;
+                if(world.inventoryOpen && !world.craftingOpen)
+                    world.inventoryMouseHeld=true;
                 if(world.shopMenu)handleShopClick(world,ev.button.x,ev.button.y);
-                else if(world.inventoryOpen)clickInventory(world,ev.button.x,ev.button.y);
+                else if(world.craftingOpen)
+                    clickCrafting(world,ev.button.x,ev.button.y);
+                else if(world.inventoryOpen)
+                    clickInventory(world,ev.button.x,ev.button.y);
                 else if(!world.dialogue.empty()){
                     // Left-click advances dialogue just like E/Space/right-click.
                     // Reveal the current line first, then advance on next click.
@@ -149,8 +154,9 @@ int GameApplication::run(int argc,char** argv){
                         world.dialogueAge=float(world.dialogue.size())/34.f+1.f;
                     else interact(world);
                 }
-                else if(world.buildingWoodWall && world.scene==Scene::SANDBOX){
-                    placeWoodWall(world,{float(ev.button.x),float(ev.button.y)});
+                else if(world.scene==Scene::SANDBOX &&
+                        selectedBuildingId(world)!=0){
+                    placeSelectedStructure(world,{float(ev.button.x),float(ev.button.y)});
                 }
                 else if(!world.inventoryOpen && !world.shopMenu &&
                         ev.button.x>=281.f && ev.button.x<681.f &&
@@ -172,7 +178,9 @@ int GameApplication::run(int argc,char** argv){
                 SDL_ConvertEventToRenderCoordinates(renderer,&ev);
                 world.inventoryMouseX=float(ev.button.x);
                 world.inventoryMouseY=float(ev.button.y);
-                if(world.inventoryOpen){
+                if(world.craftingOpen){
+                    world.inventoryMouseHeld=false;
+                }else if(world.inventoryOpen){
                     finishInventoryDrag(world,ev.button.x,ev.button.y);
                     world.inventoryMouseHeld=false;
                 }else if(world.axeHoldActive){
@@ -205,18 +213,24 @@ int GameApplication::run(int argc,char** argv){
                     }
                     continue;
                 }
-                if(ev.key.key==SDLK_P && !world.inventoryOpen){
-                    if(world.scene==Scene::SANDBOX){
-                        world.buildingWoodWall=!world.buildingWoodWall;
-                        world.sandboxActionMessage=world.buildingWoodWall
-                            ?"BUILD: LEFT CLICK PLACE  RIGHT CLICK CANCEL"
-                            :"BUILD MODE OFF";
-                        world.sandboxActionMessageTimer=2.5f;
+                if(world.craftingOpen){
+                    if(ev.key.key==SDLK_ESCAPE || ev.key.key==SDLK_B ||
+                       ev.key.key==SDLK_I){
+                        world.craftingOpen=false;
+                    }else if(ev.key.key==SDLK_UP || ev.key.key==SDLK_DOWN){
+                        const int count=int(BACKPACK_RECIPES.size());
+                        const int move=ev.key.key==SDLK_DOWN?1:-1;
+                        world.craftingSelection=(world.craftingSelection+count+move)%count;
+                        world.craftingFeedback.clear();
+                    }else if(ev.key.key==SDLK_E || ev.key.key==SDLK_RETURN){
+                        craftInventoryRecipe(world,BACKPACK_RECIPES[
+                            size_t(world.craftingSelection)]);
                     }
                     continue;
                 }
                 if(ev.key.key==SDLK_I || ev.key.key==SDLK_B){
                     world.inventoryOpen=!world.inventoryOpen;
+                    if(!world.inventoryOpen)world.craftingOpen=false;
                     continue;
                 }
                 if(ev.key.key==SDLK_ESCAPE){
@@ -341,6 +355,7 @@ int GameApplication::run(int argc,char** argv){
             drawSandboxWallEnclosure(renderer,world,art,false);
             drawSandboxHighGrass(renderer,world,art,false);
             drawBuiltWoodWalls(renderer,world,art,false);
+            drawBuiltWorkbenches(renderer,world,art,false);
         }else if(world.scene==Scene::VILLAGE){
             if(world.largeVillage && art.village){
                 const Vec2 camera=village::camera(world.hero.pos);
@@ -495,6 +510,7 @@ int GameApplication::run(int argc,char** argv){
             drawSandboxWallEnclosure(renderer,world,art,true);
             drawSandboxHill(renderer,world,true);
             drawBuiltWoodWalls(renderer,world,art,true);
+            drawBuiltWorkbenches(renderer,world,art,true);
             if(world.largeVillage){
                 const float camX=world.hero.pos.x-WIDTH*.5f;
                 const float camY=world.hero.pos.y-HEIGHT*.5f;
@@ -524,9 +540,8 @@ int GameApplication::run(int argc,char** argv){
            world.scene==Scene::VILLAGE ||
            world.scene==Scene::OUTSKIRTS)
             drawNightTint(renderer,world.time);
-        if(world.buildingWoodWall && world.scene==Scene::SANDBOX)
-            fillText(renderer,"P BUILD  LEFT PLACE  RIGHT CANCEL  WALLS: "+
-                     std::to_string(woodWallsAvailable(world)),275,8,1,244,214,160);
+        if(world.scene==Scene::SANDBOX && selectedBuildingId(world)!=0)
+            fillText(renderer,"LEFT CLICK PLACE  /  WITHIN 2 TILES",275,8,1,244,214,160);
         fillText(renderer,world.skeletalMode?"F4 OLD BONES":"F4 PAPER DOLL",
                  12,HEIGHT-22,2,world.skeletalMode?130:201,
                  world.skeletalMode?239:202,165);
@@ -536,8 +551,10 @@ int GameApplication::run(int argc,char** argv){
         drawHealthBar(renderer,world,art);
         drawOverlay(renderer,world);
         drawDialogue(renderer,world,art,fonts);
-        if(world.inventoryOpen)drawInventory(renderer,world,art);
-        else if(world.shopMenu)drawShopMenu(renderer,world,art);
+        if(world.inventoryOpen){
+            drawInventory(renderer,world,art);
+            if(world.craftingOpen)drawCrafting(renderer,world,art);
+        }else if(world.shopMenu)drawShopMenu(renderer,world,art);
         else if(world.dialogue.empty())drawQuickbar(renderer,world,art);
         if((world.scene==Scene::SANDBOX || world.scene==Scene::VILLAGE) &&
            world.quickSlots[size_t(world.quickSelected)]==2)
