@@ -1926,7 +1926,7 @@ void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
     const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
     const int cx=int(std::floor((w.inventoryMouseX+camera.x)/WOOD_WALL_CELL));
     const int cy=int(std::floor((w.inventoryMouseY+camera.y)/WOOD_WALL_CELL));
-    const bool valid=canPlaceWoodWall(w,cx,cy)&&woodInBag(w)>0;
+    const bool valid=canPlaceWoodWall(w,cx,cy)&&woodWallsAvailable(w)>0;
     drawWoodWallCube3D(r,art.woodWall,camera,cx,cy,
         w.builtWoodWalls.count(woodWallKey(cx,cy+1))!=0,
         w.builtWoodWalls.count(woodWallKey(cx+1,cy))!=0,
