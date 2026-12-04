@@ -84,22 +84,26 @@ bool sandboxSlimeWorldBlocked(World& w,Vec2 from,Vec2 p){
     }
     return false;
 }
-// Experimental wooden-wall building: P toggles mode; left-click places
-// one wall on a 32px outdoor grid, consuming one wood from inventory.
-bool canPlaceWoodWall(World& w,int cellX,int cellY){
+// Both crafted structures use the same 32px building grid. Selecting a
+// crafted item on the quickbar activates placement without a separate mode.
+int selectedBuildingId(const World& w){
+    const int id=w.quickSlots[size_t(w.quickSelected)];
+    return (id==equipment::WOOD_WALL_ID || id==equipment::WORKBENCH_ID) &&
+           w.quickCount[size_t(w.quickSelected)]>0 ? id:0;
+}
+bool canPlaceStructure(World& w,int cellX,int cellY){
     if(w.scene!=Scene::SANDBOX)return false;
     constexpr float CELL=32.f;
     const Vec2 center{(float(cellX)+.5f)*CELL,
                       (float(cellY)+.5f)*CELL};
-    if(w.builtWoodWalls.count(woodWallKey(cellX,cellY)))return false;
-    // Village construction is allowed on unoccupied ground too.
-    if(game::distanceSquared(center,w.hero.pos)>220.f*220.f)return false;
-    // Don't trap the player in a newly created block.
+    const int heroX=int(std::floor(w.hero.pos.x/CELL));
+    const int heroY=int(std::floor(w.hero.pos.y/CELL));
+    // Two cells in each grid direction, measured from the hero's tile.
+    if(std::abs(cellX-heroX)>2 || std::abs(cellY-heroY)>2)return false;
+    const uint64_t key=woodWallKey(cellX,cellY);
+    if(w.builtWoodWalls.count(key)||w.builtWorkbenches.count(key))return false;
     if(std::abs(center.x-w.hero.pos.x)<27.f &&
        std::abs(center.y-w.hero.pos.y)<27.f)return false;
-    // Placement must ignore neighboring *built* walls: adjacent grid
-    // cells are meant to connect seamlessly. Character movement still uses
-    // sandboxWallBlocked(), which includes all constructed wall collisions.
     auto terrainBlocked=[&](Vec2 p,float radius){
         if(sandboxEnclosureBlocked(w,p,radius) ||
            sandboxTreeBlocked(w,p,radius) ||
@@ -114,8 +118,6 @@ bool canPlaceWoodWall(World& w,int cellX,int cellY){
         return false;
     };
     if(terrainBlocked(center,10.f))return false;
-    // Sample inside the target cell, not across adjacent cells. This
-    // avoids falsely marking a valid connecting wall placement as blocked.
     for(const Vec2 sample : {Vec2{-12.f,-12.f},Vec2{12.f,-12.f},
                              Vec2{-12.f,12.f},Vec2{12.f,12.f}}){
         if(terrainBlocked({center.x+sample.x,center.y+sample.y},3.f))
@@ -132,6 +134,9 @@ bool canPlaceWoodWall(World& w,int cellX,int cellY){
            std::abs(e.pos.y-center.y)<29.f)return false;
     return true;
 }
+bool canPlaceWoodWall(World& w,int cellX,int cellY){
+    return canPlaceStructure(w,cellX,cellY);
+}
 int woodInBag(const World& w){
     return equipment::countItem(w.bag,w.bagCount,w.quickSlots,
                                 w.quickCount,equipment::WOOD_ID);
@@ -140,37 +145,31 @@ int woodWallsAvailable(const World& w){
     return equipment::countItem(w.bag,w.bagCount,w.quickSlots,
                                 w.quickCount,equipment::WOOD_WALL_ID);
 }
-bool placeWoodWall(World& w,Vec2 screen){
-    if(w.scene!=Scene::SANDBOX || !w.buildingWoodWall)return false;
+bool placeSelectedStructure(World& w,Vec2 screen){
+    const int id=selectedBuildingId(w);
+    if(w.scene!=Scene::SANDBOX || id==0)return false;
     const Vec2 camera{w.hero.pos.x-WIDTH*.5f,
                       w.hero.pos.y-HEIGHT*.5f};
     const int cellX=int(std::floor((screen.x+camera.x)/32.f));
     const int cellY=int(std::floor((screen.y+camera.y)/32.f));
-    if(!canPlaceWoodWall(w,cellX,cellY)){
-        w.sandboxActionMessage="CANNOT BUILD HERE";
+    if(!canPlaceStructure(w,cellX,cellY)){
+        w.sandboxActionMessage="NEED CLEAR GROUND WITHIN 2 TILES";
         w.sandboxActionMessageTimer=1.6f;
         return false;
     }
-    if(woodWallsAvailable(w)<=0){
-        w.sandboxActionMessage="CRAFT A WOOD WALL IN BACKPACK";
-        w.sandboxActionMessageTimer=1.8f;
-        return false;
+    // The selected quickbar stack alone is authoritative; an unselected
+    // backpack item cannot be consumed behind the player's back.
+    const size_t selected=size_t(w.quickSelected);
+    if(w.quickCount[selected]<=0 || w.quickSlots[selected]!=id)return false;
+    if(--w.quickCount[selected]==0)w.quickSlots[selected]=0;
+    const uint64_t key=woodWallKey(cellX,cellY);
+    if(id==equipment::WOOD_WALL_ID){
+        w.builtWoodWalls.insert(key);
+        w.sandboxActionMessage="WOOD WALL PLACED";
+    }else{
+        w.builtWorkbenches.insert(key);
+        w.sandboxActionMessage="WORKBENCH PLACED";
     }
-    // Spend one crafted wall, not one raw piece of wood.
-    bool spent=false;
-    for(size_t i=0;i<16;i++){
-        if(w.bag[i]!=equipment::WOOD_WALL_ID || w.bagCount[i]<=0)continue;
-        if(--w.bagCount[i]==0)w.bag[i]=0;
-        spent=true;break;
-    }
-    if(!spent)for(size_t i=0;i<w.quickSlots.size();i++){
-        if(w.quickSlots[i]!=equipment::WOOD_WALL_ID || w.quickCount[i]<=0)continue;
-        if(--w.quickCount[i]==0)w.quickSlots[i]=0;
-        spent=true;break;
-    }
-    if(!spent)return false;
-    w.builtWoodWalls.insert(woodWallKey(cellX,cellY));
-    w.sandboxActionMessage="WOOD WALL BUILT";
     w.sandboxActionMessageTimer=1.4f;
     return true;
 }
