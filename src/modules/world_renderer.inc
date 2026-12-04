@@ -455,14 +455,21 @@ void drawStoneWallFace(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
                        StoneWallVertex3 a,StoneWallVertex3 b,
                        StoneWallVertex3 c,StoneWallVertex3 d,int face){
     if(!texture)return;
-    // stone_wall.png is a single stone block illustration, not a three-panel
-    // texture atlas. Select clean areas of its top and brick-front surfaces.
-    const float u0=.16f,u1=.84f;
-    const float v0=face==0?.13f:.36f;
-    const float v1=face==0?.30f:.88f;
+    // stone_wall.png is a 2172x724 THREE-VIEW atlas (top/front/right),
+    // just like wall.png. Crop each panel individually; sampling across
+    // panels turns every repeated cube into a striped column.
+    // Use the same inner-panel UV layout as drawWoodWall3DMaterial.
+    struct FaceCrop {float left,right,top,bottom;};
+    constexpr FaceCrop regions[3]={
+        {100.f/2172.f,624.f/2172.f,126.f/724.f,642.f/724.f},  // top
+        {822.f/2172.f,1350.f/2172.f,126.f/724.f,642.f/724.f}, // front
+        {1550.f/2172.f,2072.f/2172.f,126.f/724.f,642.f/724.f}// right (unused)
+    };
+    const FaceCrop crop=regions[std::clamp(face,0,2)];
     const float shade=face==0?1.f:face==1?.94f:.78f;
     const StoneWallVertex3 corners[4]={a,b,c,d};
-    const SDL_FPoint uv[4]={{u0,v0},{u1,v0},{u1,v1},{u0,v1}};
+    const SDL_FPoint uv[4]={{crop.left,crop.top},{crop.right,crop.top},
+                            {crop.right,crop.bottom},{crop.left,crop.bottom}};
     SDL_Vertex vertices[4]{};
     for(int i=0;i<4;++i){
         vertices[i].position=projectStoneWall(corners[i],camera);
