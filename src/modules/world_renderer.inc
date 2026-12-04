@@ -494,25 +494,37 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                               const ArtAssets& art,bool foreground){
     if(!art.sandboxWall)return;
     const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
-    // Match the wooden 3D wall's vertical height (22 world pixels).
+    // Same unit-based 3D geometry as drawWoodWallCube3D: each 32px
+    // footprint gets its own roof and exposed perimeter faces. Never map
+    // a single UV rectangle across the full length of an enclosure.
     constexpr float wallThick=20.f,wallHeight=22.f;
     constexpr float postSize=28.f,postHeight=28.f;
-    // One continuous mesh per uninterrupted run: drawing separate 32px
-    // blocks repeatedly sampled the texture border and introduced a seam
-    // at every junction. The door openings remain independent runs.
+    constexpr float cell=32.f;
     auto horizontalRun=[&](float left,float right,float centerY){
         if(right<=left)return;
-        drawStoneWallPrism(r,art.sandboxWall,camera,
-            left,centerY-wallThick*.5f,
-            right,centerY+wallThick*.5f,
-            wallHeight,true,true);
+        // Roof of each block + south face; only the last block has an east
+        // cap. Internal east faces are hidden exactly like wooden walls.
+        for(float x=left;x<right-.01f;){
+            const float next=std::min(x+cell,right);
+            drawStoneWallPrism(r,art.sandboxWall,camera,
+                x,centerY-wallThick*.5f,
+                next,centerY+wallThick*.5f,
+                wallHeight,true,next>=right-.01f);
+            x=next;
+        }
     };
     auto verticalRun=[&](float centerX,float top,float bottom){
         if(bottom<=top)return;
-        drawStoneWallPrism(r,art.sandboxWall,camera,
-            centerX-wallThick*.5f,top,
-            centerX+wallThick*.5f,bottom,
-            wallHeight,true,true);
+        // East exterior remains visible, the south face is only visible
+        // on the last block, just like an adjoining column of wood cubes.
+        for(float y=top;y<bottom-.01f;){
+            const float next=std::min(y+cell,bottom);
+            drawStoneWallPrism(r,art.sandboxWall,camera,
+                centerX-wallThick*.5f,y,
+                centerX+wallThick*.5f,next,
+                wallHeight,next>=bottom-.01f,true);
+            y=next;
+        }
     };
     auto post=[&](float x,float y){
         drawStoneWallPrism(r,art.sandboxWall,camera,
