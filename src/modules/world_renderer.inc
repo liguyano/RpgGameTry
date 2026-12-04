@@ -449,7 +449,7 @@ bool interactSandboxGate(World& w){
 // use real roof/south/east quads rather than stretching one flat sprite.
 struct StoneWallVertex3 {float x,y,z;};
 SDL_FPoint projectStoneWall(StoneWallVertex3 p,Vec2 camera){
-    return {p.x-.18f*p.z-camera.x,p.y-.71875f*p.z-camera.y};
+    return {p.x-camera.x,p.y-.71875f*p.z-camera.y};
 }
 void drawStoneWallFace(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
                        StoneWallVertex3 a,StoneWallVertex3 b,
@@ -481,9 +481,9 @@ void drawStoneWallPrism(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
     const float px=x0-camera.x,py=y0-camera.y;
     if(px>WIDTH+85.f||py>HEIGHT+85.f||
        x1-camera.x<-85.f||y1-camera.y<-85.f)return;
-    if(showEast)
-        drawStoneWallFace(r,texture,camera,
-            {x1,y0,height},{x1,y1,height},{x1,y1,0.f},{x1,y0,0.f},2);
+    // Front-only orthographic rendering: never draw the right-hand face.
+    // Horizontal/vertical roof tiles meet without a perspective side strip.
+    (void)showEast;
     if(showSouth)
         drawStoneWallFace(r,texture,camera,
             {x0,y1,height},{x1,y1,height},{x1,y1,0.f},{x0,y1,0.f},1);
@@ -494,15 +494,14 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                               const ArtAssets& art,bool foreground){
     if(!art.sandboxWall)return;
     const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
-    // Use genuine 32x32x32 cubes on the enclosure as well. All three axes
-    // have the same world-space length; the wooden wall's near-front
-    // projection is retained so the visible right face stays narrow.
+    // 32x32 footprint and 32px world height, viewed straight-on.
+    // The roof is continuous; the front appears at exposed southern edges.
     constexpr float cell=32.f;
     constexpr float cubeHeight=cell;
     auto horizontalRun=[&](float left,float right,float centerY){
         if(right<=left)return;
-        // Same geometry and hidden internal east faces as the wooden cube
-        // renderer. Each block gets an independent, fixed UV sample.
+        // Individual roof samples share exact edges (no stretched run UVs).
+        // A south/front face is drawn along the visible lower boundary.
         for(float x=left;x<right-.01f;){
             const float next=std::min(x+cell,right);
             drawStoneWallPrism(r,art.sandboxWall,camera,
@@ -1763,9 +1762,9 @@ struct WoodWallPoint3 {float x,y,z;};
 constexpr float WOOD_WALL_CELL=32.f;
 constexpr float WOOD_WALL_HEIGHT=22.f; // shorter wall, about 16px visible front
 SDL_FPoint projectWoodWall(WoodWallPoint3 p,Vec2 camera){
-    // Near-front orthographic projection: at z=22 the top shifts only
-    // ~4px left, exposing a subtle right face without a strong oblique look.
-    return {p.x-.18f*p.z-camera.x,p.y-.71875f*p.z-camera.y};
+    // Straight-on projection: only the roof and the south/front face appear.
+    // No horizontal Z-offset means no visible right side or slanted roof edge.
+    return {p.x-camera.x,p.y-.71875f*p.z-camera.y};
 }
 void drawWoodWall3DQuad(SDL_Renderer* r,Vec2 camera,
                         WoodWallPoint3 a,WoodWallPoint3 b,
@@ -1841,17 +1840,9 @@ void drawWoodWallCube3D(SDL_Renderer* r,SDL_Texture* wallTexture,
     const Uint8 frontR=valid?167:191,frontG=valid?112:69,frontB=valid?76:69;
     const Uint8 sideR=valid?138:169,sideG=valid?90:57,sideB=valid?61:57;
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-    // Draw the thin east face only at the exterior edge of a structure.
-    // Top/front polygons share its projected corners exactly.
-    if(!eastNeighbor){
-        if(wallTexture)
-            drawWoodWall3DMaterial(r,wallTexture,camera,
-                {x1,y,z},{x1,y1,z},{x1,y1,0.f},{x1,y,0.f},
-                2,alpha,valid);
-        else
-            drawWoodWall3DQuad(r,camera,{x1,y,z},{x1,y1,z},
-                {x1,y1,0.f},{x1,y,0.f},sideR,sideG,sideB,alpha);
-    }
+    // Draw no east face, even at exposed ends. All blocks share the same
+    // top/front projection, so connected roofs have no sideways overhang.
+    (void)eastNeighbor;
     // South/front face is visible only on the southern exterior.
     if(!southNeighbor){
         if(wallTexture){
