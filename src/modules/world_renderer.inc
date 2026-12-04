@@ -494,31 +494,25 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                               const ArtAssets& art,bool foreground){
     if(!art.sandboxWall)return;
     const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
-    constexpr float wallThick=21.f,wallHeight=55.f;
-    constexpr float postSize=34.f,postHeight=68.f;
-    // Real 3D wall sections. Draw consecutive cells without internal side
-    // faces; the last cell alone receives the exposed end cap.
+    // Match the wooden 3D wall's vertical height (22 world pixels).
+    constexpr float wallThick=20.f,wallHeight=22.f;
+    constexpr float postSize=28.f,postHeight=28.f;
+    // One continuous mesh per uninterrupted run: drawing separate 32px
+    // blocks repeatedly sampled the texture border and introduced a seam
+    // at every junction. The door openings remain independent runs.
     auto horizontalRun=[&](float left,float right,float centerY){
         if(right<=left)return;
-        constexpr float step=32.f;
-        for(float x=left;x<right;){
-            const float next=std::min(x+step,right);
-            drawStoneWallPrism(r,art.sandboxWall,camera,
-                x,centerY-wallThick*.5f,next,centerY+wallThick*.5f,
-                wallHeight,true,next>=right-.01f);
-            x=next;
-        }
+        drawStoneWallPrism(r,art.sandboxWall,camera,
+            left,centerY-wallThick*.5f,
+            right,centerY+wallThick*.5f,
+            wallHeight,true,true);
     };
     auto verticalRun=[&](float centerX,float top,float bottom){
         if(bottom<=top)return;
-        constexpr float step=32.f;
-        for(float y=top;y<bottom;){
-            const float next=std::min(y+step,bottom);
-            drawStoneWallPrism(r,art.sandboxWall,camera,
-                centerX-wallThick*.5f,y,centerX+wallThick*.5f,next,
-                wallHeight,next>=bottom-.01f,true);
-            y=next;
-        }
+        drawStoneWallPrism(r,art.sandboxWall,camera,
+            centerX-wallThick*.5f,top,
+            centerX+wallThick*.5f,bottom,
+            wallHeight,true,true);
     };
     auto post=[&](float x,float y){
         drawStoneWallPrism(r,art.sandboxWall,camera,
