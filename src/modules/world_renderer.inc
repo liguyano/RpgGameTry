@@ -450,10 +450,14 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
     if(!art.sandboxWall)return;
     float texW=0.f,texH=0.f;
     if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) || texW<=0.f || texH<=0.f)return;
-    const float sx=texW/1774.f,sy=texH/887.f;
-    const SDL_FRect post{474.f*sx,545.f*sy,148.f*sx,282.f*sy};
-    const SDL_FRect horizontal{755.f*sx,592.f*sy,243.f*sx,180.f*sy};
-    const SDL_FRect vertical{1149.f*sx,540.f*sy,97.f*sx,267.f*sy};
+    // stone_wall.png is a standalone stone-block image, not the old
+    // 1774x887 wooden-wall atlas. Sample the central stone surface instead of
+    // applying the obsolete post/horizontal/vertical atlas coordinates.
+    // Cropping the outer margin also avoids repeating a white border.
+    const SDL_FRect stoneFace{texW*.15f,texH*.30f,texW*.70f,texH*.57f};
+    const SDL_FRect post=stoneFace;
+    const SDL_FRect horizontal=stoneFace;
+    const SDL_FRect vertical=stoneFace;
     const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
     constexpr float postW=43.f,postH=75.f;
     constexpr float horizontalH=52.f,verticalW=34.f;
