@@ -358,6 +358,60 @@ int main() {
     freshEquipment[0]=17;
     assert(equipment::attack(freshEquipment)==equipment::BASE_ATTACK+3);
     assert(freshBag[0]==0);
+    // Backpack crafting: two wood-based recipes and atomic failure behavior.
+    std::array<int,24> craftingBag{};
+    std::array<int,24> craftingCounts{};
+    std::array<int,8> craftingQuick{};
+    std::array<int,8> craftingQuickCounts{};
+    craftingBag[0]=equipment::WOOD_ID;craftingCounts[0]=8;
+    assert(equipment::craftWoodItem(craftingBag,craftingCounts,
+        craftingQuick,craftingQuickCounts,equipment::WOOD_WALL_ID)
+        ==equipment::CraftResult::CRAFTED);
+    assert(equipment::countItem(craftingBag,craftingCounts,craftingQuick,
+        craftingQuickCounts,equipment::WOOD_ID)==6);
+    assert(equipment::countItem(craftingBag,craftingCounts,craftingQuick,
+        craftingQuickCounts,equipment::WOOD_WALL_ID)==1);
+    assert(equipment::craftWoodItem(craftingBag,craftingCounts,
+        craftingQuick,craftingQuickCounts,equipment::WORKBENCH_ID)
+        ==equipment::CraftResult::CRAFTED);
+    assert(equipment::countItem(craftingBag,craftingCounts,craftingQuick,
+        craftingQuickCounts,equipment::WORKBENCH_ID)==1);
+    const auto afterCraftBag=craftingBag;
+    const auto afterCraftCounts=craftingCounts;
+    assert(equipment::craftWoodItem(craftingBag,craftingCounts,
+        craftingQuick,craftingQuickCounts,equipment::WOOD_WALL_ID)
+        ==equipment::CraftResult::NOT_ENOUGH_WOOD);
+    assert(craftingBag==afterCraftBag && craftingCounts==afterCraftCounts);
+    // Quickbar wood is a valid source, but output must fit into backpack.
+    craftingQuick[0]=equipment::WOOD_ID;craftingQuickCounts[0]=2;
+    assert(equipment::craftWoodItem(craftingBag,craftingCounts,
+        craftingQuick,craftingQuickCounts,equipment::WOOD_WALL_ID)
+        ==equipment::CraftResult::CRAFTED);
+    assert(craftingQuick[0]==0 && craftingQuickCounts[0]==0);
+    std::array<int,24> fullBag{},fullCounts{};
+    std::array<int,8> emptyQuick{},emptyQuickCounts{};
+    fullBag.fill(1);fullCounts.fill(1);
+    fullBag[0]=equipment::WOOD_ID;fullCounts[0]=3;
+    const auto savedBag=fullBag,savedCounts=fullCounts;
+    assert(equipment::craftWoodItem(fullBag,fullCounts,emptyQuick,
+        emptyQuickCounts,equipment::WORKBENCH_ID)
+        ==equipment::CraftResult::NOT_ENOUGH_WOOD);
+    assert(fullBag==savedBag && fullCounts==savedCounts);
+    // A crafted output cannot silently overwrite other items in a full bag.
+    fullCounts[0]=6;
+    const auto savedFullBag=fullBag,savedFullCounts=fullCounts;
+    assert(equipment::craftWoodItem(fullBag,fullCounts,emptyQuick,
+        emptyQuickCounts,equipment::WORKBENCH_ID)
+        ==equipment::CraftResult::CRAFTED); // consuming all wood frees one slot
+    fullBag=savedFullBag;fullCounts=savedFullCounts;
+    fullBag[0]=1;fullCounts[0]=1;
+    emptyQuick[0]=equipment::WOOD_ID;emptyQuickCounts[0]=6;
+    const auto savedQuick=emptyQuick,savedQuickCounts=emptyQuickCounts;
+    assert(equipment::craftWoodItem(fullBag,fullCounts,emptyQuick,
+        emptyQuickCounts,equipment::WORKBENCH_ID)
+        ==equipment::CraftResult::BAG_FULL);
+    assert(fullBag==savedFullBag && fullCounts==savedFullCounts);
+    assert(emptyQuick==savedQuick && emptyQuickCounts==savedQuickCounts);
     // General store entrance, walkable aisle, walls, and furniture collisions.
     assert(!shop::collides(shop::ARRIVAL));
     assert(shop::nearDoor(shop::ENTRANCE));
