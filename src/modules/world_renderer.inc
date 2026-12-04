@@ -399,7 +399,8 @@ bool woodWallHit(const World& w,Vec2 p,float radius){
     const int minY=int(std::floor((p.y-radius)/CELL));
     const int maxY=int(std::floor((p.y+radius)/CELL));
     for(int y=minY;y<=maxY;++y)for(int x=minX;x<=maxX;++x)
-        if(w.builtWoodWalls.count(woodWallKey(x,y)) &&
+        if((w.builtWoodWalls.count(woodWallKey(x,y)) ||
+            w.builtWorkbenches.count(woodWallKey(x,y))) &&
            p.x+radius>float(x)*CELL && p.x-radius<float(x+1)*CELL &&
            p.y+radius>float(y)*CELL && p.y-radius<float(y+1)*CELL)
             return true;
@@ -1920,17 +1921,44 @@ void drawBuiltWoodWalls(SDL_Renderer* r,const World& w,
                            cell.hasSouth,cell.hasEast);
     }
 }
+// Workbenches are placed on the same grid as wooden walls, and are
+// depth-sorted into the same foreground/background rendering passes.
+void drawBuiltWorkbenches(SDL_Renderer* r,const World& w,
+                          const ArtAssets& art,bool foreground){
+    if(w.scene!=Scene::SANDBOX || !art.workbench)return;
+    const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
+    for(uint64_t key:w.builtWorkbenches){
+        const int cx=int(int32_t(uint32_t(key>>32)));
+        const int cy=int(int32_t(uint32_t(key)));
+        const float feetY=float(cy+1)*32.f;
+        if((feetY>w.hero.pos.y)!=foreground)continue;
+        const SDL_FRect dst{float(cx)*32.f-camera.x,
+                            float(cy)*32.f-camera.y-16.f,32.f,48.f};
+        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0.f||dst.y+dst.h<0.f)
+            continue;
+        SDL_RenderTexture(r,art.workbench,nullptr,&dst);
+    }
+}
 void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
                                   const ArtAssets& art){
-    if(w.scene!=Scene::SANDBOX || !w.buildingWoodWall)return;
+    const int id=selectedBuildingId(w);
+    if(w.scene!=Scene::SANDBOX || id==0)return;
     const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
     const int cx=int(std::floor((w.inventoryMouseX+camera.x)/WOOD_WALL_CELL));
     const int cy=int(std::floor((w.inventoryMouseY+camera.y)/WOOD_WALL_CELL));
-    const bool valid=canPlaceWoodWall(w,cx,cy)&&woodWallsAvailable(w)>0;
-    drawWoodWallCube3D(r,art.woodWall,camera,cx,cy,
-        w.builtWoodWalls.count(woodWallKey(cx,cy+1))!=0,
-        w.builtWoodWalls.count(woodWallKey(cx+1,cy))!=0,
-        170,valid);
+    const bool valid=canPlaceStructure(w,cx,cy);
+    if(id==equipment::WOOD_WALL_ID){
+        drawWoodWallCube3D(r,art.woodWall,camera,cx,cy,
+            w.builtWoodWalls.count(woodWallKey(cx,cy+1))!=0,
+            w.builtWoodWalls.count(woodWallKey(cx+1,cy))!=0,
+            170,valid);
+    }else if(art.workbench){
+        SDL_SetTextureAlphaMod(art.workbench,170);
+        const SDL_FRect dst{float(cx)*32.f-camera.x,
+                            float(cy)*32.f-camera.y-16.f,32.f,48.f};
+        SDL_RenderTexture(r,art.workbench,nullptr,&dst);
+        SDL_SetTextureAlphaMod(art.workbench,255);
+    }
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(r,valid?75:231,valid?219:65,valid?87:65,220);
     const SDL_FRect rectangle{float(cx)*WOOD_WALL_CELL-camera.x,
