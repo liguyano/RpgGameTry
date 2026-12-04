@@ -133,10 +133,12 @@ bool canPlaceWoodWall(World& w,int cellX,int cellY){
     return true;
 }
 int woodInBag(const World& w){
-    int count=0;
-    for(size_t i=0;i<w.bag.size();++i)
-        if(w.bag[i]==equipment::WOOD_ID)count+=w.bagCount[i];
-    return count;
+    return equipment::countItem(w.bag,w.bagCount,w.quickSlots,
+                                w.quickCount,equipment::WOOD_ID);
+}
+int woodWallsAvailable(const World& w){
+    return equipment::countItem(w.bag,w.bagCount,w.quickSlots,
+                                w.quickCount,equipment::WOOD_WALL_ID);
 }
 bool placeWoodWall(World& w,Vec2 screen){
     if(w.scene!=Scene::SANDBOX || !w.buildingWoodWall)return false;
@@ -149,16 +151,24 @@ bool placeWoodWall(World& w,Vec2 screen){
         w.sandboxActionMessageTimer=1.6f;
         return false;
     }
-    if(woodInBag(w)<=0){
-        w.sandboxActionMessage="NEED WOOD";
-        w.sandboxActionMessageTimer=1.6f;
+    if(woodWallsAvailable(w)<=0){
+        w.sandboxActionMessage="CRAFT A WOOD WALL IN BACKPACK";
+        w.sandboxActionMessageTimer=1.8f;
         return false;
     }
-    for(size_t i=0;i<w.bag.size();++i){
-        if(w.bag[i]!=equipment::WOOD_ID || w.bagCount[i]<=0)continue;
+    // Spend one crafted wall, not one raw piece of wood.
+    bool spent=false;
+    for(size_t i=0;i<16;i++){
+        if(w.bag[i]!=equipment::WOOD_WALL_ID || w.bagCount[i]<=0)continue;
         if(--w.bagCount[i]==0)w.bag[i]=0;
-        break;
+        spent=true;break;
     }
+    if(!spent)for(size_t i=0;i<w.quickSlots.size();i++){
+        if(w.quickSlots[i]!=equipment::WOOD_WALL_ID || w.quickCount[i]<=0)continue;
+        if(--w.quickCount[i]==0)w.quickSlots[i]=0;
+        spent=true;break;
+    }
+    if(!spent)return false;
     w.builtWoodWalls.insert(woodWallKey(cellX,cellY));
     w.sandboxActionMessage="WOOD WALL BUILT";
     w.sandboxActionMessageTimer=1.4f;
