@@ -208,6 +208,7 @@ struct World {
     int shopSelection=0;
     std::string shopFeedback;
     int inventorySelection=0;
+    std::string craftingFeedback;
     int inventoryDragSource=-1;
     int inventoryDragQuickSource=-1;
     bool inventoryMouseHeld=false;
@@ -255,6 +256,7 @@ struct ArtAssets {
     SDL_Texture* axeSwing=nullptr;
     SDL_Texture* wood=nullptr;
     SDL_Texture* woodWall=nullptr;
+    SDL_Texture* workbench=nullptr;
     std::vector<SDL_Texture*> grassTufts;
     SDL_Texture* highGrass=nullptr;
     SDL_Texture* sandboxWall=nullptr;
