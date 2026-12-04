@@ -406,11 +406,12 @@ int main() {
     fullBag=savedFullBag;fullCounts=savedFullCounts;
     fullBag[0]=1;fullCounts[0]=1;
     emptyQuick[0]=equipment::WOOD_ID;emptyQuickCounts[0]=6;
+    const auto savedFullBagWithoutWood=fullBag;
     const auto savedQuick=emptyQuick,savedQuickCounts=emptyQuickCounts;
     assert(equipment::craftWoodItem(fullBag,fullCounts,emptyQuick,
         emptyQuickCounts,equipment::WORKBENCH_ID)
         ==equipment::CraftResult::BAG_FULL);
-    assert(fullBag==savedFullBag && fullCounts==savedFullCounts);
+    assert(fullBag==savedFullBagWithoutWood && fullCounts==savedFullCounts);
     assert(emptyQuick==savedQuick && emptyQuickCounts==savedQuickCounts);
     // General store entrance, walkable aisle, walls, and furniture collisions.
     assert(!shop::collides(shop::ARRIVAL));
