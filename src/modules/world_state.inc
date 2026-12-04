@@ -241,6 +241,9 @@ struct World {
 };
 
 // Building queries are implemented later in gameplay.inc but drawn earlier.
+int selectedBuildingId(const World& w);
+bool canPlaceStructure(World& w,int cellX,int cellY);
+bool placeSelectedStructure(World& w,Vec2 screen);
 bool canPlaceWoodWall(World& w,int cellX,int cellY);
 int woodInBag(const World& w);
 int woodWallsAvailable(const World& w);
