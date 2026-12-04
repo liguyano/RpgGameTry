@@ -445,96 +445,128 @@ bool interactSandboxGate(World& w){
     }
     return false;
 }
+// Match the wooden building blocks' near-front 3D projection. Stone walls
+// use real roof/south/east quads rather than stretching one flat sprite.
+struct StoneWallVertex3 {float x,y,z;};
+SDL_FPoint projectStoneWall(StoneWallVertex3 p,Vec2 camera){
+    return {p.x-.18f*p.z-camera.x,p.y-.71875f*p.z-camera.y};
+}
+void drawStoneWallFace(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
+                       StoneWallVertex3 a,StoneWallVertex3 b,
+                       StoneWallVertex3 c,StoneWallVertex3 d,int face){
+    if(!texture)return;
+    // stone_wall.png is a single stone block illustration, not a three-panel
+    // texture atlas. Select clean areas of its top and brick-front surfaces.
+    const float u0=.16f,u1=.84f;
+    const float v0=face==0?.13f:.36f;
+    const float v1=face==0?.30f:.88f;
+    const float shade=face==0?1.f:face==1?.94f:.78f;
+    const StoneWallVertex3 corners[4]={a,b,c,d};
+    const SDL_FPoint uv[4]={{u0,v0},{u1,v0},{u1,v1},{u0,v1}};
+    SDL_Vertex vertices[4]{};
+    for(int i=0;i<4;++i){
+        vertices[i].position=projectStoneWall(corners[i],camera);
+        vertices[i].tex_coord=uv[i];
+        vertices[i].color={shade,shade,shade,1.f};
+    }
+    constexpr int triangles[6]={0,1,2,0,2,3};
+    SDL_RenderGeometry(r,texture,vertices,4,triangles,6);
+}
+// Adjacent segments share an exact edge; only exterior faces are emitted.
+// South and east faces are culled on internal joins, just like wooden cubes.
+void drawStoneWallPrism(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
+                        float x0,float y0,float x1,float y1,float height,
+                        bool showSouth,bool showEast){
+    if(!texture||x1<=x0||y1<=y0)return;
+    const float px=x0-camera.x,py=y0-camera.y;
+    if(px>WIDTH+85.f||py>HEIGHT+85.f||
+       x1-camera.x<-85.f||y1-camera.y<-85.f)return;
+    if(showEast)
+        drawStoneWallFace(r,texture,camera,
+            {x1,y0,height},{x1,y1,height},{x1,y1,0.f},{x1,y0,0.f},2);
+    if(showSouth)
+        drawStoneWallFace(r,texture,camera,
+            {x0,y1,height},{x1,y1,height},{x1,y1,0.f},{x0,y1,0.f},1);
+    drawStoneWallFace(r,texture,camera,
+        {x0,y0,height},{x1,y0,height},{x1,y1,height},{x0,y1,height},0);
+}
 void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                               const ArtAssets& art,bool foreground){
     if(!art.sandboxWall)return;
-    float texW=0.f,texH=0.f;
-    if(!SDL_GetTextureSize(art.sandboxWall,&texW,&texH) || texW<=0.f || texH<=0.f)return;
-    // stone_wall.png is a standalone stone-block image, not the old
-    // 1774x887 wooden-wall atlas. Sample the central stone surface instead of
-    // applying the obsolete post/horizontal/vertical atlas coordinates.
-    // Cropping the outer margin also avoids repeating a white border.
-    const SDL_FRect stoneFace{texW*.15f,texH*.30f,texW*.70f,texH*.57f};
-    const SDL_FRect post=stoneFace;
-    const SDL_FRect horizontal=stoneFace;
-    const SDL_FRect vertical=stoneFace;
-    const float camX=w.hero.pos.x-WIDTH*.5f,camY=w.hero.pos.y-HEIGHT*.5f;
-    constexpr float postW=43.f,postH=75.f;
-    constexpr float horizontalH=52.f,verticalW=34.f;
-    auto drawTexture=[&](SDL_Texture* texture,const SDL_FRect& src,
-                         float x,float y,float width,float height){
-        if(!texture || width<=0.f || height<=0.f || src.w<=0.f || src.h<=0.f)return;
-        const SDL_FRect dst{x-camX,y-camY,width,height};
-        if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0||dst.y+dst.h<0)return;
-        SDL_RenderTexture(r,texture,&src,&dst);
-    };
-    auto draw=[&](const SDL_FRect& src,float x,float y,float width,float height){
-        drawTexture(art.sandboxWall,src,x,y,width,height);
-    };
-    // Fixed-size wall modules with source cropping for the final partial tile.
-    auto horizontalTiles=[&](float left,float right,float top){
-        const float naturalWidth=horizontal.w/horizontal.h*horizontalH;
-        const float advance=naturalWidth-10.f;
-        for(float x=left;x<right-.01f;x+=advance){
-            const float length=std::min(naturalWidth,right-x);
-            SDL_FRect src=horizontal;
-            src.w*=length/naturalWidth;
-            draw(src,x,top,length,horizontalH);
+    const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
+    constexpr float wallThick=21.f,wallHeight=55.f;
+    constexpr float postSize=34.f,postHeight=68.f;
+    // Real 3D wall sections. Draw consecutive cells without internal side
+    // faces; the last cell alone receives the exposed end cap.
+    auto horizontalRun=[&](float left,float right,float centerY){
+        if(right<=left)return;
+        constexpr float step=32.f;
+        for(float x=left;x<right;){
+            const float next=std::min(x+step,right);
+            drawStoneWallPrism(r,art.sandboxWall,camera,
+                x,centerY-wallThick*.5f,next,centerY+wallThick*.5f,
+                wallHeight,true,next>=right-.01f);
+            x=next;
         }
     };
-    auto verticalTiles=[&](float x,float top,float bottom){
-        const float naturalHeight=vertical.h/vertical.w*verticalW;
-        const float advance=naturalHeight-5.f;
-        for(float y=top;y<bottom-.01f;y+=advance){
-            const float length=std::min(naturalHeight,bottom-y);
-            SDL_FRect src=vertical;
-            src.h*=length/naturalHeight;
-            draw(src,x,y,verticalW,length);
+    auto verticalRun=[&](float centerX,float top,float bottom){
+        if(bottom<=top)return;
+        constexpr float step=32.f;
+        for(float y=top;y<bottom;){
+            const float next=std::min(y+step,bottom);
+            drawStoneWallPrism(r,art.sandboxWall,camera,
+                centerX-wallThick*.5f,y,centerX+wallThick*.5f,next,
+                wallHeight,next>=bottom-.01f,true);
+            y=next;
         }
     };
-    // Vertical gates disappear entirely while open. The wall body has a
-    // permanent opening; the gate's separate blocking piece fills it closed.
+    auto post=[&](float x,float y){
+        drawStoneWallPrism(r,art.sandboxWall,camera,
+            x-postSize*.5f,y-postSize*.5f,
+            x+postSize*.5f,y+postSize*.5f,postHeight,true,true);
+    };
+    auto drawDoor=[&](const SDL_FRect& src,
+                      float x,float y,float width,float height){
+        if(!art.sandboxDoor||width<=0.f||height<=0.f)return;
+        const SDL_FRect dst{x-camera.x,y-camera.y,width,height};
+        if(dst.x>WIDTH||dst.y>HEIGHT||
+           dst.x+dst.w<0.f||dst.y+dst.h<0.f)return;
+        SDL_RenderTexture(r,art.sandboxDoor,&src,&dst);
+    };
+    // East-facing wall has a permanent opening for the vertical door.
+    // Keep the existing E interaction, collision logic and door animation.
     if((WALL_BOTTOM>w.hero.pos.y)==foreground){
-        const float top=WALL_TOP-postH*.14f;
-        const float bottom=WALL_BOTTOM-postH*.14f;
-        verticalTiles(WALL_LEFT-verticalW*.5f,top,bottom);
-        verticalTiles(WALL_RIGHT-verticalW*.5f,top,GATE_Y-V_GATE_HEIGHT*.5f);
-        verticalTiles(WALL_RIGHT-verticalW*.5f,GATE_Y+V_GATE_HEIGHT*.5f,bottom);
+        verticalRun(WALL_LEFT,WALL_TOP,WALL_BOTTOM);
+        verticalRun(WALL_RIGHT,WALL_TOP,GATE_Y-V_GATE_HEIGHT*.5f);
+        verticalRun(WALL_RIGHT,GATE_Y+V_GATE_HEIGHT*.5f,WALL_BOTTOM);
         if(!sandboxVerticalGateOpen(w)){
-            // For the east/vertical opening, use ONLY the first side-view
-            // frame from door.png's lower row. E makes it disappear; after
-            // five seconds this same closed frame returns (no animation).
             if(art.sandboxDoor){
                 float dw=0.f,dh=0.f;
-                if(SDL_GetTextureSize(art.sandboxDoor,&dw,&dh) && dw>0.f && dh>0.f){
+                if(SDL_GetTextureSize(art.sandboxDoor,&dw,&dh) &&
+                   dw>0.f&&dh>0.f){
                     const SDL_FRect closedSide{168.f*dw/2172.f,
                                                350.f*dh/724.f,
                                                66.f*dw/2172.f,
                                                230.f*dh/724.f};
-                    drawTexture(art.sandboxDoor,closedSide,
-                                WALL_RIGHT-verticalW*.5f,
-                                GATE_Y-V_GATE_HEIGHT*.5f,
-                                verticalW,V_GATE_HEIGHT);
+                    drawDoor(closedSide,WALL_RIGHT-17.f,
+                             GATE_Y-V_GATE_HEIGHT*.5f,
+                             34.f,V_GATE_HEIGHT);
                 }
             }else{
-                verticalTiles(WALL_RIGHT-verticalW*.5f,
-                              GATE_Y-V_GATE_HEIGHT*.5f,
-                              GATE_Y+V_GATE_HEIGHT*.5f);
+                verticalRun(WALL_RIGHT,GATE_Y-V_GATE_HEIGHT*.5f,
+                            GATE_Y+V_GATE_HEIGHT*.5f);
             }
         }
     }
     for(float y : {WALL_TOP,WALL_BOTTOM}){
         if((y>w.hero.pos.y)!=foreground)continue;
         if(y==WALL_TOP){
-            // The upper wall has a real opening even when closed. The door
-            // sprite occupies this opening and plays its top-row frames.
-            horizontalTiles(WALL_LEFT-postW*.30f,GATE_X-H_GATE_WIDTH*.5f,y-horizontalH);
-            horizontalTiles(GATE_X+H_GATE_WIDTH*.5f,WALL_RIGHT+postW*.30f,y-horizontalH);
+            horizontalRun(WALL_LEFT,GATE_X-H_GATE_WIDTH*.5f,y);
+            horizontalRun(GATE_X+H_GATE_WIDTH*.5f,WALL_RIGHT,y);
             if(art.sandboxDoor){
                 float dw=0.f,dh=0.f;
-                if(SDL_GetTextureSize(art.sandboxDoor,&dw,&dh) && dw>0.f&&dh>0.f){
-                    // Eight successive horizontal double-door poses, first
-                    // row only. Later frames show both leaves swung aside.
+                if(SDL_GetTextureSize(art.sandboxDoor,&dw,&dh)&&
+                   dw>0.f&&dh>0.f){
                     constexpr int frames=8;
                     const float elapsed=w.time-w.horizontalGateOpenedAt;
                     int frame=0;
@@ -548,17 +580,16 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                                             54.f*dh/724.f,
                                             widths[frame]*dw/2172.f,
                                             193.f*dh/724.f};
-                    drawTexture(art.sandboxDoor,source,
-                                GATE_X-H_GATE_WIDTH*.5f,y-horizontalH-6.f,
-                                H_GATE_WIDTH,horizontalH+7.f);
+                    drawDoor(source,GATE_X-H_GATE_WIDTH*.5f,
+                             y-wallHeight-6.f,H_GATE_WIDTH,wallHeight+7.f);
                 }
             }
         }else{
-            horizontalTiles(WALL_LEFT-postW*.30f,WALL_RIGHT+postW*.30f,y-horizontalH);
+            horizontalRun(WALL_LEFT,WALL_RIGHT,y);
         }
-        // Draw all corner posts last so neither gate nor wall hides them.
-        draw(post,WALL_LEFT-postW*.5f,y-postH,postW,postH);
-        draw(post,WALL_RIGHT-postW*.5f,y-postH,postW,postH);
+        // 3D corner pillars cap the long surfaces, instead of flat sprites.
+        post(WALL_LEFT,y);
+        post(WALL_RIGHT,y);
     }
 }
 // Deterministic procedural oak placement for streamed sandbox terrain.
