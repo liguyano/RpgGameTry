@@ -102,7 +102,35 @@ void moveBagToQuick(World& world,int bag,int quick){
     world.inventorySelection=bag;
     world.quickSelected=quick;
 }
+// Backpack crafting: two recipes, clicked directly in the inventory UI.
+void craftInventoryRecipe(World& world,int resultId){
+    const auto status=equipment::craftWoodItem(
+        world.bag,world.bagCount,world.quickSlots,world.quickCount,resultId);
+    switch(status){
+        case equipment::CraftResult::CRAFTED:
+            world.craftingFeedback=resultId==equipment::WOOD_WALL_ID
+                ?"CRAFTED: WOOD WALL":"CRAFTED: WORKBENCH";break;
+        case equipment::CraftResult::NOT_ENOUGH_WOOD:
+            world.craftingFeedback="NOT ENOUGH WOOD";break;
+        case equipment::CraftResult::BAG_FULL:
+            world.craftingFeedback="BACKPACK FULL";break;
+        default: world.craftingFeedback="UNKNOWN RECIPE";break;
+    }
+    world.inventoryDragSource=-1;
+    world.inventoryDragQuickSource=-1;
+}
 void clickInventory(World& world,float x,float y){
+    // Craft buttons share their hitboxes with drawInventory().
+    if(y>=435.f && y<480.f){
+        if(x>=83.f && x<300.f){
+            craftInventoryRecipe(world,equipment::WOOD_WALL_ID);
+            return;
+        }
+        if(x>=312.f && x<529.f){
+            craftInventoryRecipe(world,equipment::WORKBENCH_ID);
+            return;
+        }
+    }
     constexpr float gridX=80.f,gridY=230.f,step=58.f;
     // Backpack rows: clicking a second cell swaps the two items.
     if(x>=gridX&&x<gridX+8*step&&y>=gridY&&y<gridY+2*step){
@@ -215,6 +243,19 @@ void itemIcon(SDL_Renderer* renderer,const ArtAssets& art,int id,float x,float y
         }else if(art.itemsAtlas){
             const SDL_FRect dst{x,y,size,size};
             SDL_RenderTexture(renderer,art.itemsAtlas,nullptr,&dst);
+        }
+        return;
+    }
+    if(id==equipment::WOOD_WALL_ID){
+        // Use the center of the front panel from the wall three-view atlas.
+        atlasImage(renderer,art.woodWall,822.f,126.f,528.f,516.f,
+                   x,y,size,size,2172.f,724.f);
+        return;
+    }
+    if(id==equipment::WORKBENCH_ID){
+        if(art.workbench){
+            const SDL_FRect dst{x,y,size,size};
+            SDL_RenderTexture(renderer,art.workbench,nullptr,&dst);
         }
         return;
     }
@@ -392,8 +433,22 @@ void drawInventory(SDL_Renderer* renderer,const World& w,const ArtAssets& art){
         itemIcon(renderer,art,w.equipped[size_t(gearIndex[i])],x+6.f,y+4.f,46.f);
         fillText(renderer,labels[size_t(i)],int(x-2),int(y+60),1,201,180,127);
     }
-    const int selected=w.bag[size_t(w.inventorySelection)];
-    fillText(renderer,itemView(selected).name,94,488,2,243,216,151);
-    fillText(renderer,"SELECT ITEM, THEN PLACE IN BOTTOM ROW",94,488,1,221,206,180);
+    // Two recipes available from the backpack without a placed workstation.
+    // Greyed-out labels show when wood resources (bag + quickbar) are low.
+    const int wood=equipment::countItem(w.bag,w.bagCount,w.quickSlots,
+                                        w.quickCount,equipment::WOOD_ID);
+    uiBox(renderer,83.f,435.f,217.f,45.f,wood>=equipment::WOOD_WALL_COST);
+    itemIcon(renderer,art,equipment::WOOD_WALL_ID,89.f,439.f,36.f);
+    fillText(renderer,"WOOD WALL",130,444,1,244,219,175);
+    fillText(renderer,"WOOD x2",130,463,1,wood>=equipment::WOOD_WALL_COST?183:226,
+             wood>=equipment::WOOD_WALL_COST?224:117,142);
+    uiBox(renderer,312.f,435.f,217.f,45.f,wood>=equipment::WORKBENCH_COST);
+    itemIcon(renderer,art,equipment::WORKBENCH_ID,319.f,439.f,36.f);
+    fillText(renderer,"WORKBENCH",359,444,1,244,219,175);
+    fillText(renderer,"WOOD x6",359,463,1,wood>=equipment::WORKBENCH_COST?183:226,
+             wood>=equipment::WORKBENCH_COST?224:117,142);
+    fillText(renderer,w.craftingFeedback.empty()?
+             "CLICK RECIPE TO CRAFT":w.craftingFeedback,
+             86,488,1,240,204,147);
 }
 
