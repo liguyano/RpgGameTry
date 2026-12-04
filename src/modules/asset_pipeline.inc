@@ -877,6 +877,11 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
         SDL_SetTextureBlendMode(result.woodWall,SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(result.woodWall,SDL_SCALEMODE_NEAREST);
     }
+    result.workbench=loadArt(renderer,"workbench.png");
+    if(result.workbench){
+        SDL_SetTextureBlendMode(result.workbench,SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(result.workbench,SDL_SCALEMODE_NEAREST);
+    }else std::cerr<<"workbench.png missing; workbench icon disabled\n";
     result.slimeAtlas=loadArt(renderer,"slam.png");
     result.zombieAtlas=loadArt(renderer,"zombi.png");
     result.zombieShooterAtlas=loadArt(renderer,"zombishooter.png");
@@ -977,7 +982,7 @@ void destroyArtAssets(ArtAssets& art){
     if(art.zombieAtlas)SDL_DestroyTexture(art.zombieAtlas);
     if(art.zombieShooterAtlas)SDL_DestroyTexture(art.zombieShooterAtlas);
     for(SDL_Texture* t:{art.home,art.village,art.outskirts,art.oakTree,
-                       art.oakTreeShake,art.axeSwing,art.wood,art.woodWall,art.hero,art.father,art.mother,art.lily})
+                       art.oakTreeShake,art.axeSwing,art.wood,art.woodWall,art.workbench,art.hero,art.father,art.mother,art.lily})
         if(t)SDL_DestroyTexture(t);
     for(SDL_Texture* t:art.familyFrames)
         if(t)SDL_DestroyTexture(t);
