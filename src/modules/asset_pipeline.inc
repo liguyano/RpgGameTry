@@ -904,9 +904,11 @@ ArtAssets loadArtAssets(SDL_Renderer* renderer){
     result.sandboxDoor=loadArt(renderer,"door.png");
     if(result.sandboxDoor)SDL_SetTextureBlendMode(result.sandboxDoor,SDL_BLENDMODE_BLEND);
     else std::cerr<<"door.png missing; horizontal gate animation disabled\\n";
-    result.sandboxWall=loadArt(renderer,"wall.png");
-    if(result.sandboxWall)SDL_SetTextureBlendMode(result.sandboxWall,SDL_BLENDMODE_BLEND);
-    else std::cerr<<"wall.png missing; test enclosure disabled\\n";
+    result.sandboxWall=loadArt(renderer,"stone_wall.png");
+    if(result.sandboxWall){
+        SDL_SetTextureBlendMode(result.sandboxWall,SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(result.sandboxWall,SDL_SCALEMODE_NEAREST);
+    }else std::cerr<<"stone_wall.png missing; test enclosure disabled\\n";
     result.highGrass=loadArt(renderer,"high_grass.png");
     if(result.highGrass)SDL_SetTextureBlendMode(result.highGrass,SDL_BLENDMODE_BLEND);
     else std::cerr<<"high_grass.png missing; tall grass disabled\n";
