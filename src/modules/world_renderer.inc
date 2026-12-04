@@ -1749,44 +1749,36 @@ void drawWoodWall3DQuad(SDL_Renderer* r,Vec2 camera,
 // The outer dark frame and transparent gutters are deliberately excluded.
 // The 4 vertex UVs are mapped onto the projected roof directly, so the
 // wooden planks follow the existing 3D geometry without changing its angle.
-void drawWoodWall3DTop(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
-                       WoodWallPoint3 a,WoodWallPoint3 b,
-                       WoodWallPoint3 c,WoodWallPoint3 d,
-                       Uint8 alpha,bool valid){
+// Three-view wall.png (2172x724): top, front and right side.
+// Crop just inside the dark fringes/transparent gutters of each panel.
+// Keep these UVs centralized so the same face material is used for real
+// blocks and placement previews, with no changes to the 3D projection.
+void drawWoodWall3DMaterial(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
+                            WoodWallPoint3 a,WoodWallPoint3 b,
+                            WoodWallPoint3 c,WoodWallPoint3 d,
+                            int material,Uint8 alpha,bool valid){
     if(!texture)return;
-    constexpr float u0=.106f,u1=.292f,v0=.215f,v1=.707f;
+    struct FaceCrop {float left,right,top,bottom;};
+    constexpr FaceCrop regions[3]={
+        {100.f/2172.f,624.f/2172.f,126.f/724.f,642.f/724.f}, // top
+        {822.f/2172.f,1350.f/2172.f,126.f/724.f,642.f/724.f},// front
+        {1550.f/2172.f,2072.f/2172.f,126.f/724.f,642.f/724.f}// side
+    };
+    const FaceCrop uv=regions[std::clamp(material,0,2)];
     const WoodWallPoint3 points[4]={a,b,c,d};
-    const SDL_FPoint uv[4]={{u0,v0},{u1,v0},{u1,v1},{u0,v1}};
+    const SDL_FPoint texCoord[4]={
+        {uv.left,uv.top},{uv.right,uv.top},
+        {uv.right,uv.bottom},{uv.left,uv.bottom}
+    };
+    // The source image already has distinct light/top and dark/side tones.
+    const float shade=material==0?1.f:material==1?.94f:.86f;
     const SDL_FColor tint=valid
-        ?SDL_FColor{1.f,1.f,1.f,float(alpha)/255.f}
+        ?SDL_FColor{shade,shade,shade,float(alpha)/255.f}
         :SDL_FColor{1.f,.42f,.42f,float(alpha)/255.f};
     SDL_Vertex vertices[4]{};
     for(int i=0;i<4;++i){
         vertices[i].position=projectWoodWall(points[i],camera);
-        vertices[i].tex_coord=uv[i];
-        vertices[i].color=tint;
-    }
-    constexpr int indices[6]={0,1,2,0,2,3};
-    SDL_RenderGeometry(r,texture,vertices,4,indices,6);
-}
-// Middle panel of the three-view wall.png is the vertical plank front.
-// Sample its wooden interior (no dark frame/transparent margins) and map
-// it directly to the south-facing wall quad, preserving 3D projection.
-void drawWoodWall3DFront(SDL_Renderer* r,SDL_Texture* texture,Vec2 camera,
-                         WoodWallPoint3 a,WoodWallPoint3 b,
-                         WoodWallPoint3 c,WoodWallPoint3 d,
-                         Uint8 alpha,bool valid){
-    if(!texture)return;
-    constexpr float u0=.435f,u1=.619f,v0=.215f,v1=.707f;
-    const WoodWallPoint3 points[4]={a,b,c,d};
-    const SDL_FPoint uv[4]={{u0,v0},{u1,v0},{u1,v1},{u0,v1}};
-    const SDL_FColor tint=valid
-        ?SDL_FColor{.88f,.88f,.88f,float(alpha)/255.f}
-        :SDL_FColor{1.f,.42f,.42f,float(alpha)/255.f};
-    SDL_Vertex vertices[4]{};
-    for(int i=0;i<4;++i){
-        vertices[i].position=projectWoodWall(points[i],camera);
-        vertices[i].tex_coord=uv[i];
+        vertices[i].tex_coord=texCoord[i];
         vertices[i].color=tint;
     }
     constexpr int indices[6]={0,1,2,0,2,3};
@@ -1815,15 +1807,20 @@ void drawWoodWallCube3D(SDL_Renderer* r,SDL_Texture* wallTexture,
     // Draw the thin east face only at the exterior edge of a structure.
     // Top/front polygons share its projected corners exactly.
     if(!eastNeighbor){
-        drawWoodWall3DQuad(r,camera,{x1,y,z},{x1,y1,z},
-            {x1,y1,0.f},{x1,y,0.f},sideR,sideG,sideB,alpha);
+        if(wallTexture)
+            drawWoodWall3DMaterial(r,wallTexture,camera,
+                {x1,y,z},{x1,y1,z},{x1,y1,0.f},{x1,y,0.f},
+                2,alpha,valid);
+        else
+            drawWoodWall3DQuad(r,camera,{x1,y,z},{x1,y1,z},
+                {x1,y1,0.f},{x1,y,0.f},sideR,sideG,sideB,alpha);
     }
     // South/front face is visible only on the southern exterior.
     if(!southNeighbor){
         if(wallTexture){
-            drawWoodWall3DFront(r,wallTexture,camera,
+            drawWoodWall3DMaterial(r,wallTexture,camera,
                 {x,y1,z},{x1,y1,z},{x1,y1,0.f},{x,y1,0.f},
-                alpha,valid);
+                1,alpha,valid);
         }else{
             drawWoodWall3DQuad(r,camera,{x,y1,z},{x1,y1,z},
                 {x1,y1,0.f},{x,y1,0.f},frontR,frontG,frontB,alpha);
@@ -1836,8 +1833,8 @@ void drawWoodWallCube3D(SDL_Renderer* r,SDL_Texture* wallTexture,
     // Top material uses a clean center crop of the user's wall.png.
     // Keep the colored procedural roof as a safe fallback if it is missing.
     if(wallTexture){
-        drawWoodWall3DTop(r,wallTexture,camera,
-            {x,y,z},{x1,y,z},{x1,y1,z},{x,y1,z},alpha,valid);
+        drawWoodWall3DMaterial(r,wallTexture,camera,
+            {x,y,z},{x1,y,z},{x1,y1,z},{x,y1,z},0,alpha,valid);
     }else{
         drawWoodWall3DQuad(r,camera,{x,y,z},{x1,y,z},
             {x1,y1,z},{x,y1,z},topR,topG,topB,alpha);
