@@ -494,42 +494,38 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                               const ArtAssets& art,bool foreground){
     if(!art.sandboxWall)return;
     const Vec2 camera{w.hero.pos.x-WIDTH*.5f,w.hero.pos.y-HEIGHT*.5f};
-    // Same unit-based 3D geometry as drawWoodWallCube3D: each 32px
-    // footprint gets its own roof and exposed perimeter faces. Never map
-    // a single UV rectangle across the full length of an enclosure.
-    constexpr float wallThick=20.f,wallHeight=22.f;
-    constexpr float postSize=28.f,postHeight=28.f;
+    // Use genuine 32x32x32 cubes on the enclosure as well. All three axes
+    // have the same world-space length; the wooden wall's near-front
+    // projection is retained so the visible right face stays narrow.
     constexpr float cell=32.f;
+    constexpr float cubeHeight=cell;
     auto horizontalRun=[&](float left,float right,float centerY){
         if(right<=left)return;
-        // Roof of each block + south face; only the last block has an east
-        // cap. Internal east faces are hidden exactly like wooden walls.
+        // Same geometry and hidden internal east faces as the wooden cube
+        // renderer. Each block gets an independent, fixed UV sample.
         for(float x=left;x<right-.01f;){
             const float next=std::min(x+cell,right);
             drawStoneWallPrism(r,art.sandboxWall,camera,
-                x,centerY-wallThick*.5f,
-                next,centerY+wallThick*.5f,
-                wallHeight,true,next>=right-.01f);
+                x,centerY-cell*.5f,next,centerY+cell*.5f,
+                cubeHeight,true,next>=right-.01f);
             x=next;
         }
     };
     auto verticalRun=[&](float centerX,float top,float bottom){
         if(bottom<=top)return;
-        // East exterior remains visible, the south face is only visible
-        // on the last block, just like an adjoining column of wood cubes.
         for(float y=top;y<bottom-.01f;){
             const float next=std::min(y+cell,bottom);
             drawStoneWallPrism(r,art.sandboxWall,camera,
-                centerX-wallThick*.5f,y,
-                centerX+wallThick*.5f,next,
-                wallHeight,next>=bottom-.01f,true);
+                centerX-cell*.5f,y,centerX+cell*.5f,next,
+                cubeHeight,next>=bottom-.01f,true);
             y=next;
         }
     };
     auto post=[&](float x,float y){
+        // Corners use the same cubic unit, not taller rectangular pillars.
         drawStoneWallPrism(r,art.sandboxWall,camera,
-            x-postSize*.5f,y-postSize*.5f,
-            x+postSize*.5f,y+postSize*.5f,postHeight,true,true);
+            x-cell*.5f,y-cell*.5f,
+            x+cell*.5f,y+cell*.5f,cubeHeight,true,true);
     };
     auto drawDoor=[&](const SDL_FRect& src,
                       float x,float y,float width,float height){
@@ -587,7 +583,7 @@ void drawSandboxWallEnclosure(SDL_Renderer* r,const World& w,
                                             widths[frame]*dw/2172.f,
                                             193.f*dh/724.f};
                     drawDoor(source,GATE_X-H_GATE_WIDTH*.5f,
-                             y-wallHeight-6.f,H_GATE_WIDTH,wallHeight+7.f);
+                             y-cubeHeight-6.f,H_GATE_WIDTH,cubeHeight+7.f);
                 }
             }
         }else{
