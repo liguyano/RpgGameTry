@@ -525,8 +525,8 @@ int GameApplication::run(int argc,char** argv){
            world.scene==Scene::OUTSKIRTS)
             drawNightTint(renderer,world.time);
         if(world.buildingWoodWall && world.scene==Scene::SANDBOX)
-            fillText(renderer,"P BUILD  LEFT PLACE  RIGHT CANCEL  WOOD: "+
-                     std::to_string(woodInBag(world)),275,8,1,244,214,160);
+            fillText(renderer,"P BUILD  LEFT PLACE  RIGHT CANCEL  WALLS: "+
+                     std::to_string(woodWallsAvailable(world)),275,8,1,244,214,160);
         fillText(renderer,world.skeletalMode?"F4 OLD BONES":"F4 PAPER DOLL",
                  12,HEIGHT-22,2,world.skeletalMode?130:201,
                  world.skeletalMode?239:202,165);
