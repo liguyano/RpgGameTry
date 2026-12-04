@@ -176,7 +176,7 @@ struct World {
     std::unordered_map<uint64_t,SandboxTreeState> sandboxTreeStates;
     std::vector<WoodDrop> woodDrops;
     std::unordered_set<uint64_t> builtWoodWalls;
-    bool buildingWoodWall=false;
+    std::unordered_set<uint64_t> builtWorkbenches;
     // Each slime owns independent health, bounce phase, AI and attack timers.
     std::vector<rpg::SlimeActor> slimes;
     std::vector<rpg::ZombieActor> zombies;
@@ -204,6 +204,8 @@ struct World {
     bool skeletalMode=false; // Keep original hero animation by default; F4 previews experimental bones
     float noticeAge=0.f; // real-time fade clock for chapter and control tips
     bool inventoryOpen=false;
+    bool craftingOpen=false;
+    int craftingSelection=0;
     bool shopMenu=false;
     int shopSelection=0;
     std::string shopFeedback;
