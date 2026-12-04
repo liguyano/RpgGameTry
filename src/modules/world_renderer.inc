@@ -1932,8 +1932,10 @@ void drawBuiltWorkbenches(SDL_Renderer* r,const World& w,
         const int cy=int(int32_t(uint32_t(key)));
         const float feetY=float(cy+1)*32.f;
         if((feetY>w.hero.pos.y)!=foreground)continue;
-        const SDL_FRect dst{float(cx)*32.f-camera.x,
-                            float(cy)*32.f-camera.y-16.f,32.f,48.f};
+        // 1.5x larger workbench, centered on its original 32px tile.
+        // Keep its feet fixed at the tile's bottom so it sits on the ground.
+        const SDL_FRect dst{float(cx)*32.f-camera.x-8.f,
+                            float(cy)*32.f-camera.y-40.f,48.f,72.f};
         if(dst.x>WIDTH||dst.y>HEIGHT||dst.x+dst.w<0.f||dst.y+dst.h<0.f)
             continue;
         SDL_RenderTexture(r,art.workbench,nullptr,&dst);
@@ -1954,8 +1956,10 @@ void drawWoodWallPlacementPreview(SDL_Renderer* r,World& w,
             170,valid);
     }else if(art.workbench){
         SDL_SetTextureAlphaMod(art.workbench,170);
-        const SDL_FRect dst{float(cx)*32.f-camera.x,
-                            float(cy)*32.f-camera.y-16.f,32.f,48.f};
+        // 1.5x larger workbench, centered on its original 32px tile.
+        // Keep its feet fixed at the tile's bottom so it sits on the ground.
+        const SDL_FRect dst{float(cx)*32.f-camera.x-8.f,
+                            float(cy)*32.f-camera.y-40.f,48.f,72.f};
         SDL_RenderTexture(r,art.workbench,nullptr,&dst);
         SDL_SetTextureAlphaMod(art.workbench,255);
     }
